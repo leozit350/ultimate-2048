@@ -45,7 +45,13 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            # Pasted secrets often pick up spaces or line breaks; Base64 has none, so drop them.
+            cleaned=$(printf '%s' "$KEYSTORE_BASE64" | tr -d ' \t\r\n')
+            echo "Keystore secret: ${#cleaned} Base64 characters after removing whitespace."
+            if ! printf '%s' "$cleaned" | base64 -d > "$RUNNER_TEMP/release.jks"; then
+              echo "::error::ANDROID_KEYSTORE_BASE64 is not valid Base64 (cut short or mistyped). Paste the whole release.jks.base64 file again."
+              exit 1
+            fi
             echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
             echo "signed=true" >> "$GITHUB_OUTPUT"
           else
