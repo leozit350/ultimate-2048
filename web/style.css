@@ -1,0 +1,131 @@
+/* Game screen fonts (licences in fonts/): ClearSans Bold (Apache License 2.0),
+   Roboto Regular (Android's default typeface, Apache License 2.0), Font Awesome 4.7 (SIL OFL 1.1). */
+@font-face {
+  font-family: "ClearSans";
+  src: url("fonts/ClearSans-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-display: block;
+}
+@font-face {
+  font-family: "Roboto2048";
+  src: url("fonts/Roboto-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: "FontAwesome2048";
+  src: url("fonts/fontawesome-webfont.ttf") format("truetype");
+  font-weight: 400;
+  font-display: block;
+}
+:root {
+  --bg: #faf8ef;
+  --text: #776e65;
+  --muted: #9c9086;
+  --card: #f2ece2;
+  --track: #e6ddd1;
+  --selected: #8f7a66;
+  --selected-text: #f9f6f2;
+  --frame: #bbada0;
+  --frame-text: #eee4da;
+  --cta: #f67c5f;
+  --gutter: 16px;
+  --font: Roboto, system-ui, "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); }
+.app { max-width: 520px; margin: 0 auto; padding: 16px var(--gutter) 24px; overflow-x: hidden; }
+h1 { font-size: 2rem; margin: 8px 0; }
+.muted { color: var(--muted); font-size: 0.9rem; margin: 6px 0; }
+.view { display: block; }
+.view[hidden], [hidden] { display: none !important; }
+button, select, input[type=text] {
+  font: inherit; border-radius: 10px; border: 0; padding: 10px 14px;
+  background: var(--track); color: var(--text); cursor: pointer; max-width: 100%;
+}
+button:disabled { opacity: 0.45; cursor: default; }
+button.primary { background: var(--selected); color: var(--selected-text); font-weight: 700; }
+button.ghost { background: transparent; }
+input[type=text] { width: 100%; background: #fff; border: 1px solid var(--track); cursor: text; color: var(--text); }
+input[type=text]:focus, select:focus { outline: 2px solid var(--selected); outline-offset: 0; }
+
+/* Setup screen, matching the Android build. */
+.setup { display: flex; flex-direction: column; gap: 12px; padding-bottom: 150px; }
+.setup-head { display: flex; align-items: center; justify-content: space-between; margin: 4px 0; }
+.logo { font-family: ClearSans, var(--font); font-weight: 700; font-size: 52px; line-height: 1; margin: 0; color: var(--text); }
+.best { background: var(--frame); border-radius: 8px; padding: 6px 16px; text-align: center; font-family: ClearSans, var(--font); }
+.best span { display: block; font-size: 12px; text-transform: uppercase; color: var(--frame-text); }
+.best strong { display: block; font-size: 20px; color: #fff; }
+.card { background: var(--card); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.card-title {
+  display: flex; justify-content: space-between; font-size: 12px; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+}
+.card-title span { color: var(--text); letter-spacing: 0; font-size: 13px; text-transform: none; }
+details.card > summary { cursor: pointer; list-style: none; }
+details.card > summary::after { content: "+"; font-size: 16px; line-height: 1; }
+details.card[open] > summary::after { content: "−"; }
+details.card:not([open]) { gap: 0; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.pills button { height: 40px; padding: 0 16px; font-weight: 500; }
+.pills button[aria-pressed="true"] { background: var(--selected); color: var(--selected-text); font-weight: 700; }
+.seg { display: flex; background: var(--track); border-radius: 10px; padding: 3px; height: 40px; }
+.seg > button, .seg > label {
+  flex: 1 1 0; min-width: 0; height: 100%; padding: 0 4px; border-radius: 8px; background: transparent;
+  display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 500;
+  white-space: nowrap; cursor: pointer; color: var(--text);
+}
+.seg > label > input { position: absolute; opacity: 0; pointer-events: none; }
+.seg > button[aria-pressed="true"], .seg > label:has(input:checked) {
+  background: var(--selected); color: var(--selected-text); font-weight: 700;
+}
+.seg > label:has(input:focus-visible), .seg > button:focus-visible, .pills button:focus-visible {
+  outline: 2px solid var(--cta); outline-offset: 1px;
+}
+.labeled { display: flex; align-items: center; }
+.labeled > span { width: 60px; flex: none; font-size: 14px; }
+.labeled > .seg { flex: 1; }
+.note { font-size: 13px; line-height: 18px; color: var(--muted); margin: 0; }
+.checks { display: flex; flex-direction: column; gap: 6px; }
+.check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.check input { accent-color: var(--selected); width: 18px; height: 18px; }
+.field { display: flex; align-items: center; gap: 8px; font-size: 14px; flex-wrap: wrap; }
+.field select { padding: 8px 10px; }
+.action-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 4;
+  padding: 12px var(--gutter) calc(12px + env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, rgba(250, 248, 239, 0), var(--bg) 14px);
+  display: flex; flex-direction: column; gap: 8px;
+  max-width: 520px; margin: 0 auto;
+}
+.action-row { display: flex; gap: 8px; }
+.action-row:not(:has(button:not([hidden]))) { display: none; }
+.action-row button { flex: 1; height: 46px; font-weight: 700; }
+.cta { background: var(--cta); color: #fff; height: 52px; font-size: 17px; font-weight: 700; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+
+/* Icons: SVG files from icons/, drawn as a mask so they take the text colour. */
+.ico {
+  display: inline-block; width: 1em; height: 1em; vertical-align: -0.125em;
+  background: currentColor;
+  -webkit-mask: var(--ico) center / contain no-repeat;
+  mask: var(--ico) center / contain no-repeat;
+}
+
+/* Game screen: one canvas over the whole window, drawn by the shared screen code in device pixels.
+   The page does not scroll, zoom or pull to refresh while it is up. */
+.game-view {
+  position: fixed; inset: 0; background: #f7f7ef;
+  touch-action: none; overscroll-behavior: none; user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+.game-view canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+body:has(.game-view:not([hidden])) { overflow: hidden; overscroll-behavior: none; }
+
+.run { display: flex; gap: 8px; align-items: stretch; margin: 8px 0; }
+.run-info { flex: 1; text-align: left; display: flex; flex-direction: column; gap: 2px; background: var(--card); }
+.run-info strong { color: var(--text); }
+.toast {
+  position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); max-width: calc(100% - 32px);
+  background: var(--text); color: var(--bg); padding: 10px 14px; border-radius: 10px; z-index: 5;
+}

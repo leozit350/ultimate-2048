@@ -1,0 +1,72 @@
+package com.example.game2048.app.engine
+
+import game2048.GameRules
+import game2048.SeededRandom
+import java.security.SecureRandom
+
+/** Raw values from the setup screen. */
+data class SetupChoice(
+    val gameType: Int = GameRules.GAME_2048,
+    val width: Int = 4,
+    val height: Int = 4,
+    val undoDepth: UndoDepth = UndoDepth.UNLIMITED,
+    val spawnMode: Int = SeededRandom.MODE_FOUR_EVERY_FIFTH,
+    val seedOption: SeedOption = SeedOption.RANDOM_SEED,
+    val seedText: String = "",
+) {
+    /** The spawn selector applies to 2048 only; other modes use their own spawn rules. */
+    val showsSpawnMode: Boolean get() = gameType == GameRules.GAME_2048
+}
+
+/**
+ * How a run draws its tiles. Both seeded options key each spawn to the seed and the board the move
+ * left ([SeededRandom.RNG_BOARD]): replaying the same moves gives the same tiles, also after any
+ * number of undos, and a different move rolls new ones. [RANDOM] rolls every tile fresh.
+ */
+enum class SeedOption(val label: String, val note: String, val rngMode: Int) {
+    SET("Set seed", "Your seed. The same moves always give the same tiles, also after an undo. A different move gives different tiles.", SeededRandom.RNG_BOARD),
+    RANDOM_SEED("Random seed", "A new seed for each run, then the same as Set seed: undo and repeat a move to get the same tiles.", SeededRandom.RNG_BOARD),
+    RANDOM("Random", "No seed. Every tile is rolled fresh, so an undo rerolls the next tile.", SeededRandom.RNG_FRESH),
+}
+
+object GameSetup {
+    val MODES: List<Pair<Int, String>> = listOf(
+        GameRules.GAME_2048 to "2048",
+        GameRules.GAME_THREES to "Threes",
+        GameRules.GAME_FIBONACCI to "Fibonacci Add",
+        GameRules.GAME_NEGATIVE to "Negative",
+        GameRules.GAME_NEGATIVE_POSITIVE to "Negative Positive",
+    )
+
+    const val MIN_SIDE = 2
+    const val MAX_SIDE = 8
+
+    /**
+     * Builds the engine config. Only [SeedOption.SET] uses the typed seed (`seeded = true`); the
+     * others take a fresh seed from [entropy] (SecureRandom on Android). A blank or invalid seed
+     * text raises IllegalArgumentException so the UI can show it.
+     */
+    fun toConfig(choice: SetupChoice, entropy: () -> Long = { SecureRandom().nextLong() }): GameConfig {
+        require(choice.width in MIN_SIDE..MAX_SIDE && choice.height in MIN_SIDE..MAX_SIDE) {
+            "Width and height must be $MIN_SIDE to $MAX_SIDE"
+        }
+        val typedSeed = choice.seedText.trim()
+        val seeded = choice.seedOption == SeedOption.SET
+        val seed = if (seeded) {
+            require(typedSeed.isNotEmpty()) { "Type a seed, or pick Random seed" }
+            typedSeed.toLongOrNull() ?: throw IllegalArgumentException("Seed must be a whole number")
+        } else {
+            entropy()
+        }
+        return GameConfig(
+            gameType = choice.gameType,
+            columns = choice.width,
+            rows = choice.height,
+            undoDepth = choice.undoDepth,
+            seed = seed,
+            seeded = seeded,
+            spawnMode = if (choice.showsSpawnMode) choice.spawnMode else SeededRandom.MODE_RANDOM,
+            rngMode = choice.seedOption.rngMode,
+        )
+    }
+}

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>2048</title>
+  <meta name="theme-color" content="#faf8ef">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+  <script src="game2048-engine.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div class="app">
+    <div id="toast" class="toast" hidden></div>
+
+    <section id="view-setup" class="view setup">
+      <header class="setup-head">
+        <h1 class="logo">2048</h1>
+        <div class="best"><span>Best</span><strong id="best-score">0</strong></div>
+      </header>
+
+      <div class="card">
+        <div class="card-title">Mode</div>
+        <div id="modes" class="pills"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Board <span id="size-label"></span></div>
+        <div class="labeled"><span>Width</span><div id="cols" class="seg"></div></div>
+        <div class="labeled"><span>Height</span><div id="rows" class="seg"></div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Undo</div>
+        <div id="undo-choices" class="seg"></div>
+      </div>
+
+      <div class="card" id="generation-field">
+        <div class="card-title">New tiles</div>
+        <div class="seg" id="generation">
+          <label><input type="radio" name="generation" value="scheduled"><span>Every 5th is a 4</span></label>
+          <label><input type="radio" name="generation" value="random"><span>Random 2 or 4</span></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Seed</div>
+        <div class="seg" id="seed-choices">
+          <label><input type="radio" name="seed-option" value="set"><span>Set seed</span></label>
+          <label><input type="radio" name="seed-option" value="random-seed"><span>Random seed</span></label>
+          <label><input type="radio" name="seed-option" value="random"><span>Random</span></label>
+        </div>
+        <input type="text" id="seed-text" inputmode="numeric" placeholder="Whole number, e.g. 12345" autocomplete="off">
+        <p class="note" id="seed-note"></p>
+      </div>
+
+      <details class="card" id="special-section">
+        <summary class="card-title">Special cells and spawning</summary>
+        <div id="special-list" class="checks"></div>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="movable"> Movable blockers</label>
+          <label class="check"><input type="checkbox" id="nonstandard"> Allow out-of-sequence results</label>
+          <label class="check"><input type="checkbox" id="spawn-special"> Spawn special cells</label>
+        </div>
+        <label class="field">Spawn rule
+          <select id="spawn-rule">
+            <option value="default">One tile per move</option>
+            <option value="multiple">Several tiles per move</option>
+            <option value="none">No tile after moves</option>
+          </select>
+        </label>
+        <label class="field" id="spawns-per-move-field" hidden>Tiles per move <select id="spawns-per-move"></select></label>
+      </details>
+
+      <div class="action-bar">
+        <button id="start-new" class="cta">New game</button>
+        <div class="action-row">
+          <button id="continue" class="soft" hidden>Continue</button>
+          <button id="load" class="soft" hidden>Saved games</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-game" class="view game-view" hidden>
+      <canvas id="screen" tabindex="0" role="img" aria-label="2048 game. Swipe or use the arrow keys. Escape returns to setup."></canvas>
+    </section>
+
+    <section id="view-load" class="view" hidden>
+      <h1>Load a game</h1>
+      <div id="load-list"></div>
+      <div class="actions">
+        <button id="delete-all-saved" class="ghost">Delete starred saves</button>
+        <button id="load-back" class="primary">Back</button>
+      </div>
+    </section>
+  </div>
+</body>
+</html>
