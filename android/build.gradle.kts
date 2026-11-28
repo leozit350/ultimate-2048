@@ -4,6 +4,15 @@ plugins {
     alias(libs.plugins.kotlinComposeCompiler)
 }
 
+// Version: CI passes -PappVersionCode and -PappVersionName (see .github/workflows/android.yml).
+// Local builds default to a "dev" version.
+val appVersionCode = (findProperty("appVersionCode") as String?)?.toInt() ?: 1
+val appVersionName = (findProperty("appVersionName") as String?) ?: "0.0.0-dev"
+
+// Release signing comes from environment variables, so the key never enters the repository.
+// Without them, release builds use the debug key.
+val releaseKeystore: String? = System.getenv("ANDROID_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+
 android {
     namespace = "com.example.game2048.app"
     compileSdk = 35
@@ -12,8 +21,26 @@ android {
         applicationId = "com.example.game2048"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
+    }
+
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+        }
     }
 
     buildFeatures {
@@ -47,4 +74,9 @@ dependencies {
     implementation(libs.androidx.activity.compose)
 
     testImplementation(libs.junit)
+}
+
+// APK file names carry the version: ultimate-2048-<version>-<buildType>.apk
+base {
+    archivesName.set("ultimate-2048-$appVersionName")
 }

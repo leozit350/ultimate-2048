@@ -4,6 +4,8 @@ A 2048 game with several rule sets, for Android and the browser. One Kotlin Mult
 
 **Play it in the browser: https://leozit350.github.io/ultimate-2048/**
 
+**Android: download the latest APK from [Releases](https://github.com/leozit350/ultimate-2048/releases/latest).**
+
 > [!IMPORTANT]
 > **AI use disclaimer.** This project was built with extensive use of AI coding tools. Most of the code, tests and documentation in this repository were written by an AI assistant under human direction, and have not had a full line-by-line human review. Read and test the code with that in mind before reusing it.
 
@@ -64,6 +66,25 @@ python3 tools/serve_web.py --bind 127.0.0.1 8000
 ```
 
 The web build needs the Android SDK too, because Gradle configures every module of the project.
+
+## Android builds and versions
+
+`.github/workflows/android.yml` runs on every push to `main` (and can be started by hand). It runs the tests, builds a release APK and publishes it as a GitHub release.
+
+- Every build has the version `1.0.N`, where `N` is the number of commits on `main`. `N` is also the Android `versionCode`, so each build installs as an update over the previous one.
+- The APK file is named after its version (`ultimate-2048-1.0.N.apk`), the release is tagged `v1.0.N`, and the setup screen shows the version at the bottom.
+- Local builds are `0.0.0-dev` unless you pass `-PappVersionCode=<n> -PappVersionName=<name>`.
+
+Releases are signed with the project's key, which comes from four repository secrets (Settings → Secrets and variables → Actions):
+
+| Secret | Value |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | The keystore file, Base64-encoded |
+| `ANDROID_KEYSTORE_PASSWORD` | The keystore password |
+| `ANDROID_KEY_ALIAS` | The key alias |
+| `ANDROID_KEY_PASSWORD` | The key password |
+
+Without them the workflow still builds and keeps the APK as a workflow artifact, but signs it with a throwaway debug key and publishes no release. Keep a backup of the keystore: an Android app can only be updated by APKs signed with the same key.
 
 ## GitHub Pages
 

@@ -1,0 +1,91 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history, so the commit count gives the version
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Version 1.0.N, where N is the number of commits on main. It only goes up, so it is also the
+      # Android versionCode, and every build of a different commit has a different version.
+      - name: Work out the version
+        id: version
+        run: |
+          code=$(git rev-list --count HEAD)
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "name=1.0.$code" >> "$GITHUB_OUTPUT"
+
+      # Release signing from repository secrets. Without them the APK is signed with a throwaway
+      # debug key: it is kept as a workflow artifact but not published as a release, because it
+      # would not install as an update over a properly signed build.
+      - name: Set up the signing key
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: the APK is debug-signed and no release is published."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Test and build
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: >
+          ./gradlew :shared:jvmTest :android:testDebugUnitTest :android:assembleRelease
+          -PappVersionCode=${{ steps.version.outputs.code }}
+          -PappVersionName=${{ steps.version.outputs.name }}
+
+      - name: Name the APK
+        run: |
+          cp android/build/outputs/apk/release/ultimate-2048-${{ steps.version.outputs.name }}-release.apk \
+             "ultimate-2048-${{ steps.version.outputs.name }}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ultimate-2048-${{ steps.version.outputs.name }}
+          path: ultimate-2048-${{ steps.version.outputs.name }}.apk
+
+      - name: Publish a GitHub release
+        if: steps.signing.outputs.signed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v${{ steps.version.outputs.name }}"
+          apk="ultimate-2048-${{ steps.version.outputs.name }}.apk"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            # A re-run of the same commit: replace the APK on the existing release.
+            gh release upload "$tag" "$apk" --clobber
+          else
+            gh release create "$tag" "$apk" \
+              --target "${{ github.sha }}" \
+              --title "Ultimate 2048 ${{ steps.version.outputs.name }}" \
+              --notes "Android APK built from commit ${{ github.sha }}. The web version is at https://leozit350.github.io/ultimate-2048/."
+          fi

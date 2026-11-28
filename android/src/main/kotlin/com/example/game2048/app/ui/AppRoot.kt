@@ -215,6 +215,27 @@ val SelectedText = Color(0xFFF9F6F2)
 val Frame = Color(0xFFBBADA0)
 val FrameText = Color(0xFFEEE4DA)
 
+@Composable
+private fun AppVersionLabel() {
+    val context = LocalContext.current
+    val version = remember {
+        try {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        } catch (e: Exception) {
+            null
+        }
+    }
+    if (version != null) {
+        Text(
+            "Version $version",
+            fontSize = 12.sp,
+            color = Ink.copy(alpha = 0.6f),
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun SetupScreen(
@@ -247,6 +268,7 @@ private fun SetupScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (error != null) Text(error, color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
+                AppVersionLabel()
                 Button(
                     onClick = { onStart(choice) },
                     modifier = Modifier.fillMaxWidth().height(52.dp),
