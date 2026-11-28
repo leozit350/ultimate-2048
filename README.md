@@ -2,7 +2,10 @@
 
 A 2048 game with several rule sets, for Android and the browser. One Kotlin Multiplatform engine runs the rules, the random tiles, undo, saves and the board animation for both apps.
 
-This project was built with extensive use of AI coding tools.
+**Play it in the browser: https://leozit350.github.io/ultimate-2048/**
+
+> [!IMPORTANT]
+> **AI use disclaimer.** This project was built with extensive use of AI coding tools. Most of the code, tests and documentation in this repository were written by an AI assistant under human direction, and has not had a full line-by-line human review. Read and test the code with that in mind before reusing it.
 
 ## Modes
 
@@ -64,7 +67,7 @@ The web build needs the Android SDK too, because Gradle configures every module 
 
 ## GitHub Pages
 
-`.github/workflows/pages.yml` runs on every push to `main` and can also be started by hand. It builds `web/dist`, runs the web checks and deploys the result. All paths in the web app are relative, so it works under the repository's Pages path.
+The live site is https://leozit350.github.io/ultimate-2048/. `.github/workflows/pages.yml` runs on every push to `main` and can also be started by hand. It builds `web/dist`, runs the web checks and deploys the result. All paths in the web app are relative, so it works under the repository's Pages path.
 
 To turn it on once: in the repository settings, open **Pages** and set **Source** to **GitHub Actions**.
 
