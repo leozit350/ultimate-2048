@@ -112,18 +112,41 @@ class ElementsTest {
         assertEquals(grass(8), conversion.tileValue)
     }
 
+    /** A full checkerboard of Fire 2s and 4s, with one cell replaced. */
+    private fun fullBoard(at1: Int) = IntArray(16) { if ((it + it / 4) % 2 == 0) fire(2) else fire(4) }.also { it[1] = at1 }
+
     @Test
-    fun aFullBoardWithAConversionIsNotOver() {
+    fun aFullBoardWhereOnlyConversionsRemainIsOver() {
+        // Water 4 can convert its Fire 2 neighbours, but no two neighbours share a value, so no merge
+        // can ever happen: the conversion move ends the game.
         val g = controller()
-        // A full board of alternating 2s and 4s in two elements that cannot touch each other usefully...
+        g.loadBoardForTest(fullBoard(water(4)), 0L)
+        val r = (0 until 4).map { g.move(it) }.first { it.moved }
+        assertTrue(r.gameOver, "only conversions are left")
+        assertTrue(g.snapshot().isGameOver)
+        assertFalse(UndoJournal(4, 4).also { GameRules.configure(el) }.hasLegalMove(fullBoard(water(4))))
+    }
+
+    @Test
+    fun aFullBoardWithEqualNeighboursOfDifferentElementsIsNotOver() {
+        // Water 2 next to Fire 2s: one conversion makes a mergeable pair, so the game goes on.
+        val g = controller()
+        g.loadBoardForTest(fullBoard(water(2)), 0L)
+        val r = (0 until 4).map { g.move(it) }.first { it.moved }
+        assertFalse(r.gameOver)
+        assertTrue(UndoJournal(4, 4).also { GameRules.configure(el) }.hasLegalMove(fullBoard(water(2))))
+        // After that conversion a real merge is available.
+        assertTrue((0 until 4).any { g.move(it).scoreGained > 0 })
+    }
+
+    @Test
+    fun aFullBoardWithNoInteractionIsOver() {
         val board = IntArray(16) { if ((it + it / 4) % 2 == 0) fire(2) else fire(4) }
+        GameRules.configure(el)
+        assertFalse(UndoJournal(4, 4).hasLegalMove(board))
+        val g = controller()
         g.loadBoardForTest(board.copyOf(), 0L)
         for (d in 0 until 4) assertFalse(g.move(d).moved, "fire-only checkerboard is stuck")
-        // ...until one Water 4 sits next to a Fire 2 or 4 it can convert.
-        val g2 = controller()
-        board[1] = water(4)
-        g2.loadBoardForTest(board, 0L)
-        assertTrue((0 until 4).any { g2.move(it).moved })
     }
 
     @Test

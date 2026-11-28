@@ -742,7 +742,8 @@ class GameController(
 
     /**
      * Any adjacent pair (neighbor, tile) that [GameRules.canMerge] accepts counts, and in Elements any
-     * pair where one tile can convert the other.
+     * pair of equal value ([GameRules.elementsMergeReachable]). A conversion that can never lead to
+     * a merge does not keep the game going.
      * Blackjack falls back to its own legal-move check.
      */
     private fun hasMergeAvailable(): Boolean {
@@ -756,7 +757,7 @@ class GameController(
                     if (!inBounds(nr, nc)) continue
                     val neighbor = board[nr * columns + nc]
                     if (neighbor != 0 && GameRules.canMerge(game, modifiers, neighbor, tile)) return true
-                    if (neighbor != 0 && GameRules.conversionResult(game, tile, neighbor) != 0) return true
+                    if (neighbor != 0 && GameRules.elementsMergeReachable(game, tile, neighbor)) return true
                 }
             }
         }

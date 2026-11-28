@@ -449,6 +449,15 @@ object GameRules {
         return elementTile(elementValue(defender), elementOf(attacker))
     }
 
+    /**
+     * Elements game-over test for two neighbours on a full board: true when they can still lead to a
+     * merge. Conversions never change a value, so only neighbours of equal value can ever merge. Two
+     * of different elements still can: one beats the other, so one conversion makes them mergeable.
+     * A conversion between tiles of different values only recolours the board and keeps nothing alive.
+     */
+    fun elementsMergeReachable(game: Int, a: Int, b: Int): Boolean =
+        game == GAME_ELEMENTS && isElementTile(a) && isElementTile(b) && elementValue(a) == elementValue(b)
+
     /** Elements spawn: 2 (90%) or 4, of an element chosen uniformly by [elementDraw]. */
     fun elementsSpawnValue(valueDraw: Double, elementDraw: Double): Int =
         elementTile(if (valueDraw < 0.9) 2 else 4, min(2, max(0, (elementDraw * 3.0).toInt())))

@@ -877,11 +877,10 @@ class UndoJournal private constructor(
         return MoveOutcome(gain, highest)
     }
 
-    /** A merge either way, or an Elements conversion either way. */
+    /** A merge either way, or in Elements a pair that a conversion can still make mergeable. */
     private fun canInteract(a: Int, b: Int): Boolean =
         GameRules.canMerge(gameType, modifiers, a, b) ||
-            (b != 0 && GameRules.conversionResult(gameType, a, b) != 0) ||
-            (b != 0 && GameRules.conversionResult(gameType, b, a) != 0)
+            (b != 0 && GameRules.elementsMergeReachable(gameType, a, b))
 
     fun hasLegalMove(board: IntArray): Boolean {
         if (gameType == GameRules.GAME_BLACKJACK) return BlackjackRules.hasLegalMove(board, rows, cols)
