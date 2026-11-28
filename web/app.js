@@ -9,7 +9,14 @@ const MODES = [
   { id: 2, name: 'Fibonacci Add' },
   { id: 3, name: 'Negative' },
   { id: 5, name: 'Negative Positive' },
+  { id: 6, name: 'Elements' },
 ];
+const ELEMENTS = 6;
+// Short rules shown under the mode buttons for modes that need them.
+const MODE_NOTES = {
+  [ELEMENTS]: 'Fire beats Grass, Grass beats Water, Water beats Fire. Equal tiles of one element merge. ' +
+    'Slide a tile into a tile it beats, of equal or lower value, to turn it into your element.',
+};
 const BLACKJACK = 4;  // removed mode: old runs are hidden, an old setup falls back to Classic
 const MODE_NAME = Object.fromEntries(MODES.map(m => [m.id, m.name]));
 // Engine special types offered in setup (bit index = engine type id).
@@ -267,6 +274,10 @@ function renderSetup() {
   $('seed-text').hidden = setup.seedOption !== 'set';
   $('seed-note').textContent = SEED_OPTIONS[setup.seedOption].note;
   $('generation-field').hidden = setup.mode !== 0;
+  $('mode-note').textContent = MODE_NOTES[setup.mode] ?? '';
+  $('mode-note').hidden = !MODE_NOTES[setup.mode];
+  // Special cells and spawn rules do not apply to Elements (the engine ignores them there).
+  $('special-section').hidden = setup.mode === ELEMENTS;
   for (const r of document.querySelectorAll('input[name=generation]')) r.checked = r.value === setup.generation;
   for (const [bit, cb] of Object.entries(specialBoxes)) cb.checked = setup.specials.has(Number(bit));
   $('movable').checked = setup.movable;

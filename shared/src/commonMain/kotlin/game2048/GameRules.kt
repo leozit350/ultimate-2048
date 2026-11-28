@@ -76,6 +76,17 @@ object GameRules {
      */
     const val GAME_NEGATIVE_POSITIVE = 5
 
+    /**
+     * Elements: every tile is a power of two with an element. Equal tiles of one element merge;
+     * a tile that slides into a tile it beats (Fire > Grass > Water > Fire) of equal or lower value
+     * converts it to its own element ([conversionResult]).
+     */
+    const val GAME_ELEMENTS = 6
+
+    const val ELEMENT_FIRE = 0
+    const val ELEMENT_WATER = 1
+    const val ELEMENT_GRASS = 2
+
     /** Merge result that means "both tiles are deleted" (Negative Positive opposites). */
     const val DELETED = 0
 
@@ -113,12 +124,30 @@ object GameRules {
         argb(0xffc5ac65),
     )
 
+    /** Elements palettes, light to dark by size: Fire (reds), Water (blues), Grass (greens). */
+    private val ELEMENT_COLORS = arrayOf(
+        intArrayOf(
+            argb(0xfffbd9c9), argb(0xfff7b79a), argb(0xfff2926b), argb(0xffeb6f45),
+            argb(0xffdc5130), argb(0xffc33b22), argb(0xffa42b1a), argb(0xff7f1f14),
+        ),
+        intArrayOf(
+            argb(0xffd3e6f7), argb(0xffaacdef), argb(0xff7eb1e3), argb(0xff5394d4),
+            argb(0xff3478bf), argb(0xff2460a3), argb(0xff1b4b84), argb(0xff153862),
+        ),
+        intArrayOf(
+            argb(0xffd8efcd), argb(0xffb5e0a3), argb(0xff8ecd76), argb(0xff69b64f),
+            argb(0xff4d9b37), argb(0xff3a7f2a), argb(0xff2d6522), argb(0xff214a19),
+        ),
+    )
+    private val ELEMENT_DARK_TEXT = intArrayOf(argb(0xff7a2e12), argb(0xff1d4570), argb(0xff2a5a1c))
+
     private val CLASSIC: RuleSet = Classic2048Rules()
     private val THREES: RuleSet = ThreesRules()
     private val FIBONACCI: RuleSet = FibonacciAddRules()
     private val NEGATIVE: RuleSet = NegativeRules()
     private val BLACKJACK: RuleSet = BlackjackModeRules()
     private val NEGATIVE_POSITIVE: RuleSet = NegativePositiveRules()
+    private val ELEMENTS: RuleSet = ElementsRules()
 
     private var activeGameValue: Int = GAME_2048
     private var activeModifiersValue: GameModifiers = GameModifiers.defaults()
@@ -137,7 +166,7 @@ object GameRules {
 
     fun isValidGame(game: Int): Boolean =
         game == GAME_2048 || game == GAME_THREES || game == GAME_FIBONACCI ||
-            isSignedGame(game) || game == GAME_BLACKJACK
+            isSignedGame(game) || game == GAME_BLACKJACK || game == GAME_ELEMENTS
 
     /** Modes that use the signed tile encoding ([negativePositiveTile], [negativeNegativeTile]). */
     fun isSignedGame(game: Int): Boolean = game == GAME_NEGATIVE || game == GAME_NEGATIVE_POSITIVE
@@ -152,6 +181,7 @@ object GameRules {
         GAME_NEGATIVE -> NEGATIVE
         GAME_BLACKJACK -> BLACKJACK
         GAME_NEGATIVE_POSITIVE -> NEGATIVE_POSITIVE
+        GAME_ELEMENTS -> ELEMENTS
         else -> CLASSIC
     }
 
@@ -295,6 +325,10 @@ object GameRules {
     fun victoryValue(tileValue: Int): Int =
         if (GameModifiers.isSpecialTile(tileValue)) GameModifiers.specialPayload(tileValue) else tileValue
 
+    /** The value a tile counts as for the win target: Elements tiles count as their number. */
+    fun victoryValue(game: Int, tileValue: Int): Int =
+        if (game == GAME_ELEMENTS && isElementTile(tileValue)) elementValue(tileValue) else victoryValue(tileValue)
+
     /**
      * Threes restore score: the sum of [ThreesRules.scoreValue] over every board cell (3 = 3,
      * 6 = 9, 12 = 27, ...; 1 and 2 are zero). Used only when a saved Threes game is loaded. Live play
@@ -358,6 +392,103 @@ object GameRules {
 
     /** Tile distribution for additive modes; Classic generation remains in SeededRandom. */
     fun additiveSpawnValue(game: Int, valueDraw: Double): Int = rules(game).spawnValue(valueDraw)
+
+    // ---------------------------------------------------------------------------------------
+    // Elements
+    // ---------------------------------------------------------------------------------------
+
+    /** The largest Elements power (2^27), the same ceiling as Negative's magnitudes. */
+    private const val ELEMENT_MAX_POWER = 27
+
+    /**
+     * Whether a tile that slides into a smaller-or-equal tile it beats converts it. Playtest switch:
+     * false lets any tile convert any tile it beats, whatever the sizes.
+     */
+    var elementsConversionNeedsEqualOrLower: Boolean = true
+
+    /** An Elements tile: `(power << 2) | (element + 1)` for value `2^power`, power 1..27. */
+    fun elementTile(value: Int, element: Int): Int {
+        if (value < 2 || (value and (value - 1)) != 0 || value > (1 shl ELEMENT_MAX_POWER)) {
+            throw IllegalArgumentException("Element tile value must be a power of two from 2 to 2^27")
+        }
+        if (element !in ELEMENT_FIRE..ELEMENT_GRASS) throw IllegalArgumentException("Unknown element")
+        return (value.countTrailingZeroBits() shl 2) or (element + 1)
+    }
+
+    fun isElementTile(tile: Int): Boolean {
+        if (tile <= 0 || GameModifiers.isSpecialTile(tile) || GameModifiers.isSignedValueTile(tile)) return false
+        val power = tile ushr 2
+        return (tile and 3) != 0 && power in 1..ELEMENT_MAX_POWER
+    }
+
+    /** [ELEMENT_FIRE], [ELEMENT_WATER] or [ELEMENT_GRASS]. */
+    fun elementOf(tile: Int): Int = (tile and 3) - 1
+
+    /** The number on an Elements tile. */
+    fun elementValue(tile: Int): Int = 1 shl (tile ushr 2)
+
+    /** Fire beats Grass, Grass beats Water, Water beats Fire. */
+    fun elementBeats(attacker: Int, defender: Int): Boolean = defender == (attacker + 2) % 3
+
+    fun elementName(element: Int): String = when (element) {
+        ELEMENT_FIRE -> "Fire"
+        ELEMENT_WATER -> "Water"
+        else -> "Grass"
+    }
+
+    /**
+     * The tile [defender] becomes when [attacker] slides into it, or 0 when nothing happens: in
+     * Elements, an attacker of the element that beats the defender's converts it to its own element,
+     * keeping the defender's value. With [elementsConversionNeedsEqualOrLower], only a defender of
+     * equal or lower value converts.
+     */
+    fun conversionResult(game: Int, attacker: Int, defender: Int): Int {
+        if (game != GAME_ELEMENTS || !isElementTile(attacker) || !isElementTile(defender)) return 0
+        if (!elementBeats(elementOf(attacker), elementOf(defender))) return 0
+        if (elementsConversionNeedsEqualOrLower && elementValue(defender) > elementValue(attacker)) return 0
+        return elementTile(elementValue(defender), elementOf(attacker))
+    }
+
+    /** Elements spawn: 2 (90%) or 4, of an element chosen uniformly by [elementDraw]. */
+    fun elementsSpawnValue(valueDraw: Double, elementDraw: Double): Int =
+        elementTile(if (valueDraw < 0.9) 2 else 4, min(2, max(0, (elementDraw * 3.0).toInt())))
+
+    /**
+     * Resolves one line of an Elements move toward index [start], in place, and returns the score
+     * gained. Every tile in turn merges with or converts the last placed tile when that tile has not
+     * merged or been converted in this move; otherwise it is placed after it. Same rules as the
+     * per-tile loop in [GameController].
+     */
+    fun resolveElementsLine(line: IntArray, start: Int, end: Int, game: Int, options: GameModifiers): Long {
+        if (start > end) return 0L
+        val placed = IntArray(end - start + 1)
+        val locked = BooleanArray(placed.size)
+        var top = 0
+        var gain = 0L
+        for (i in start..end) {
+            val value = line[i]
+            if (value == 0) continue
+            if (top > 0 && !locked[top - 1]) {
+                if (canMerge(game, options, value, placed[top - 1])) {
+                    val result = mergeResult(game, options, value, placed[top - 1])
+                    placed[top - 1] = result
+                    locked[top - 1] = true
+                    gain += mergeScoreGain(game, result)
+                    continue
+                }
+                val converted = conversionResult(game, value, placed[top - 1])
+                if (converted != 0) {
+                    placed[top - 1] = converted
+                    locked[top - 1] = true
+                }
+            }
+            placed[top] = value
+            locked[top] = false
+            top++
+        }
+        for (i in start..end) line[i] = if (i - start < top) placed[i - start] else 0
+        return gain
+    }
 
     /** Encodes visible signed powers as positive, journal-safe tile identifiers. */
     fun negativePositiveTile(magnitude: Int): Int {
@@ -450,6 +581,7 @@ object GameRules {
                 return "21" + superscriptNumber(BlackjackRules.powerRank(tile))
             }
         }
+        if (game == GAME_ELEMENTS && isElementTile(tile)) return elementValue(tile).toString()
         if (game == GAME_NEGATIVE_POSITIVE && !GameModifiers.isSpecialTile(tile)) {
             val visible = negativeSignedValue(tile)
             return if (visible > 0) "+$visible" else visible.toString()
@@ -554,6 +686,10 @@ object GameRules {
                     merged[destination] = true
                 }
             }
+            return
+        }
+        if (game == GAME_ELEMENTS) {
+            resolveElementsLine(line, start, end, game, options)
             return
         }
         if (game == GAME_NEGATIVE_POSITIVE) {
@@ -906,6 +1042,7 @@ object GameRules {
     private fun isValidModeValue(game: Int, value: Int): Boolean {
         if (value <= 0 || GameModifiers.isSpecialTile(value)) return false
         if (game == GAME_BLACKJACK) return BlackjackRules.isCard(value) || BlackjackRules.isPower(value)
+        if (game == GAME_ELEMENTS) return isElementTile(value)
         if (isSignedGame(game)) {
             if (isNegativeZeroTile(value)) return game == GAME_NEGATIVE
             val signed = if (GameModifiers.isSignedValueTile(value)) GameModifiers.signedValue(value)
@@ -1134,6 +1271,30 @@ object GameRules {
             if ((left and 3) != (right and 3)) return DELETED
             return negative.mergeResult(left, right)
         }
+    }
+
+    /** Elements: classic merges within one element; conversions are resolved by [conversionResult]. */
+    private class ElementsRules : RuleSet {
+        override fun name(): String = "Elements"
+        override fun openingTileCount(cells: Int): Int = min(2, cells)
+        override fun canMerge(left: Int, right: Int): Boolean =
+            isElementTile(left) && left == right && (left ushr 2) < ELEMENT_MAX_POWER
+        override fun mergeResult(left: Int, right: Int): Int {
+            if (!canMerge(left, right)) throw IllegalArgumentException("Tiles cannot merge")
+            return elementTile(elementValue(left) * 2, elementOf(left))
+        }
+        override fun scoreValue(tileValue: Int): Long =
+            if (isElementTile(tileValue)) elementValue(tileValue).toLong() else 0L
+        override fun targetTile(): Int = 2048
+        override fun singleCellMovement(): Boolean = false
+        override fun spawnValue(valueDraw: Double): Int = elementsSpawnValue(valueDraw, 0.0)
+        override fun tileColor(value: Int): Int {
+            if (!isElementTile(value)) return CLASSIC_TILE_COLORS[0]
+            val palette = ELEMENT_COLORS[elementOf(value)]
+            return palette[min((value ushr 2) - 1, palette.size - 1)]
+        }
+        override fun tileTextColor(value: Int): Int =
+            if (isElementTile(value) && (value ushr 2) <= 2) ELEMENT_DARK_TEXT[elementOf(value)] else argb(0xffffffff)
     }
 
     private class FibonacciAddRules : AdditiveRules() {

@@ -12,6 +12,10 @@ package game2048
  * and both vanish, leaving the cell empty. [BoardAnimator] draws them from these values, since the
  * board no longer holds either tile.
  *
+ * An Elements conversion is a motion with equal source and destination and [merged] true at the
+ * converted tile's cell, with [tileValue] its value before the conversion: it shows its old element
+ * during the slide and pops into the new one with the merge grow.
+ *
  * Classic moves produce these in move order ([MoveResult.motions]); Blackjack produces them through
  * `BlackjackRules.move`.
  */

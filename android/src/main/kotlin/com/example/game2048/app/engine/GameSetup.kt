@@ -36,6 +36,13 @@ object GameSetup {
         GameRules.GAME_FIBONACCI to "Fibonacci Add",
         GameRules.GAME_NEGATIVE to "Negative",
         GameRules.GAME_NEGATIVE_POSITIVE to "Negative Positive",
+        GameRules.GAME_ELEMENTS to "Elements",
+    )
+
+    /** Short rules shown under the mode buttons for modes that need them. */
+    val MODE_NOTES: Map<Int, String> = mapOf(
+        GameRules.GAME_ELEMENTS to "Fire beats Grass, Grass beats Water, Water beats Fire. Equal tiles of one " +
+            "element merge. Slide a tile into a tile it beats, of equal or lower value, to turn it into your element.",
     )
 
     const val MIN_SIDE = 2

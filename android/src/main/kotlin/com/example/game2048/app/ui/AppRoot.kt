@@ -322,6 +322,9 @@ private fun SetupScreen(
                         Pill(name, choice.gameType == type) { onChoiceChange(choice.copy(gameType = type)) }
                     }
                 }
+                GameSetup.MODE_NOTES[choice.gameType]?.let { note ->
+                    Text(note, fontSize = 13.sp, color = Ink.copy(alpha = 0.75f), modifier = Modifier.padding(top = 8.dp))
+                }
             }
 
             Section("Board", trailing = "${choice.width} × ${choice.height}") {

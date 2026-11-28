@@ -168,7 +168,8 @@ class GameController(
         rows = r
         columns = c
         game = config.game
-        modifiers = config.modifiers
+        // Elements tiles are not plain numbers, so special cells and spawn modifiers do not apply.
+        modifiers = if (game == GameRules.GAME_ELEMENTS) GameModifiers.defaults() else config.modifiers
         seed = config.seed
         seeded = config.seeded
         spawnMode = config.spawnMode
@@ -657,13 +658,28 @@ class GameController(
                     // Threes uses the same accumulated merge gain in live play.
                     score += GameRules.mergeScoreGain(game, merged)
                     highScore = max(score, highScore)
-                    if (GameRules.victoryValue(merged) >= victoryTarget() && !isAwaitingWinChoice()) {
+                    if (GameRules.victoryValue(game, merged) >= victoryTarget() && !isAwaitingWinChoice()) {
                         state += 1
                         traceReachedTarget = true
                         endGame()
                     }
                     changed = true
                 } else {
+                    // Elements: sliding into a tile this tile beats converts it to this tile's element.
+                    // The defender keeps its value and is locked for the rest of the move; the attacker
+                    // stops next to it. The defender's cell gets a merge grow, so it pops into its new
+                    // colour after the slide.
+                    val converted = if (beyond >= 0 && blocker != 0 && !mergedThisMove[beyond]) {
+                        GameRules.conversionResult(game, tile, blocker)
+                    } else {
+                        0
+                    }
+                    if (converted != 0) {
+                        board[beyond] = converted
+                        mergedThisMove[beyond] = true
+                        traceMotions.add(TileMotion(beyond, beyond, merged = true, tileValue = blocker))
+                        changed = true
+                    }
                     // Slide without merge. A slide record is added for every visited tile, before
                     // the changed test, so a tile that stays put gets a
                     // zero-length slide. It is drawn at its own cell and, as a started record, hides the
@@ -725,7 +741,8 @@ class GameController(
     private fun hasPlacementOrMerge(): Boolean = hasEmptyCell() || hasMergeAvailable()
 
     /**
-     * Any adjacent pair (neighbor, tile) that [GameRules.canMerge] accepts counts.
+     * Any adjacent pair (neighbor, tile) that [GameRules.canMerge] accepts counts, and in Elements any
+     * pair where one tile can convert the other.
      * Blackjack falls back to its own legal-move check.
      */
     private fun hasMergeAvailable(): Boolean {
@@ -739,6 +756,7 @@ class GameController(
                     if (!inBounds(nr, nc)) continue
                     val neighbor = board[nr * columns + nc]
                     if (neighbor != 0 && GameRules.canMerge(game, modifiers, neighbor, tile)) return true
+                    if (neighbor != 0 && GameRules.conversionResult(game, tile, neighbor) != 0) return true
                 }
             }
         }

@@ -227,6 +227,14 @@ object SeededRandom {
             }
             return applySpawnModifiers(value, magnitudeDraw, generation, signDraw)
         }
+        if (gameType == GameRules.GAME_ELEMENTS) {
+            // One main-stream draw for the value, as the additive modes; the element comes from the
+            // side stream Negative uses for signs, so restores rewind both by the placement count.
+            val valueDraw = nextDouble()
+            val elementDraw = nextNegativeSignDouble()
+            ++spawnOrdinal
+            return GameRules.elementsSpawnValue(valueDraw, elementDraw)
+        }
         if (gameType == GameRules.GAME_THREES) {
             lastSpawnWasOpening = spawnDirection < 0 &&
                 spawnOrdinal < GameRules.openingTileCount(gameType, boardRows, boardColumns)

@@ -808,6 +808,9 @@ class UndoJournal private constructor(
                         )
                     }
                 }
+            } else if (gameType == GameRules.GAME_ELEMENTS) {
+                // highestMerge only matters for migrating legacy journals, which predate Elements.
+                gain += GameRules.resolveElementsLine(line, 0, lineLength - 1, gameType, modifiers)
             } else if (gameType == GameRules.GAME_NEGATIVE_POSITIVE) {
                 // Deletions free their cell (GameController.slideAndMerge): a stack of placed tiles.
                 val merged = BooleanArray(lineLength)
@@ -874,18 +877,20 @@ class UndoJournal private constructor(
         return MoveOutcome(gain, highest)
     }
 
+    /** A merge either way, or an Elements conversion either way. */
+    private fun canInteract(a: Int, b: Int): Boolean =
+        GameRules.canMerge(gameType, modifiers, a, b) ||
+            (b != 0 && GameRules.conversionResult(gameType, a, b) != 0) ||
+            (b != 0 && GameRules.conversionResult(gameType, b, a) != 0)
+
     fun hasLegalMove(board: IntArray): Boolean {
         if (gameType == GameRules.GAME_BLACKJACK) return BlackjackRules.hasLegalMove(board, rows, cols)
         for (row in 0 until rows) {
             for (col in 0 until cols) {
                 val value = board[row * cols + col]
                 if (value == 0) return true
-                if (row + 1 < rows && GameRules.canMerge(gameType, modifiers, value, board[(row + 1) * cols + col])) {
-                    return true
-                }
-                if (col + 1 < cols && GameRules.canMerge(gameType, modifiers, value, board[row * cols + col + 1])) {
-                    return true
-                }
+                if (row + 1 < rows && canInteract(value, board[(row + 1) * cols + col])) return true
+                if (col + 1 < cols && canInteract(value, board[row * cols + col + 1])) return true
             }
         }
         return false

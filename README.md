@@ -16,6 +16,7 @@ A 2048 game with several rule sets, for Android and the browser. One Kotlin Mult
 - **Fibonacci Add**: neighbouring Fibonacci numbers merge into the next one.
 - **Negative**: signed tiles. Equal tiles of the same sign merge, and equal opposites cancel into a zero tile.
 - **Negative Positive**: signed tiles where any two tiles of the same sign merge by adding (−2 and −4 make −6). Exact opposites (+8 and −8) delete each other and leave the cell empty, so later tiles in the line slide into the space. Opposites of different sizes do not interact. New tiles are ±1 to ±4 with equal odds. A merge scores the new tile's size; a deletion scores the pair's combined size.
+- **Elements** (being playtested): every tile is a power of two with an element, Fire, Water or Grass. Equal tiles of one element merge. Fire beats Grass, Grass beats Water and Water beats Fire: a tile that slides into a tile it beats, of equal or lower value, turns that tile into its own element (the tile keeps its value, and nothing is removed). A converted or merged tile is locked for the rest of the move. New tiles are 2 (90%) or 4, with a random element. Merges score as in 2048; conversions score nothing. Special cells and spawn rules are off in this mode.
 
 ## Features
 
