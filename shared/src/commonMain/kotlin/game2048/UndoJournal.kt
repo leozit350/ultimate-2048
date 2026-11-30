@@ -884,6 +884,9 @@ class UndoJournal private constructor(
 
     fun hasLegalMove(board: IntArray): Boolean {
         if (gameType == GameRules.GAME_BLACKJACK) return BlackjackRules.hasLegalMove(board, rows, cols)
+        if (GameRules.hasFixedBlockers(modifiers)) {
+            return GameRules.hasLegalMoveWithFixedBlockers(board, rows, cols, gameType, modifiers)
+        }
         for (row in 0 until rows) {
             for (col in 0 until cols) {
                 val value = board[row * cols + col]

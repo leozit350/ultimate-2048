@@ -624,6 +624,12 @@ class GameController(
                 val origin = row * columns + column
                 val tile = board[origin]
                 if (tile == 0) continue
+                if (isFixedBlocker(tile)) {
+                    // A fixed blocker is a wall: it never moves, and tiles stop next to it (it is
+                    // not empty and merges with nothing). The zero-length slide keeps it drawn.
+                    traceMotions.add(TileMotion(origin, origin, merged = false, tileValue = tile))
+                    continue
+                }
 
                 val ends = slideEndpoints(row, column, dRow, dCol)
                 val destIndex = ends[0] * columns + ends[1]
@@ -732,13 +738,22 @@ class GameController(
     // Board queries
     // ---------------------------------------------------------------------------------------
 
+    private fun isFixedBlocker(tile: Int): Boolean = GameRules.isFixedBlocker(modifiers, tile)
+
     /** At least one empty cell. */
     private fun hasEmptyCell(): Boolean = board.any { it == 0 }
 
     /**
      * A placement or merge is still possible (empty cell, or [hasMergeAvailable]).
      */
-    private fun hasPlacementOrMerge(): Boolean = hasEmptyCell() || hasMergeAvailable()
+    private fun hasPlacementOrMerge(): Boolean {
+        // Fixed blockers can wall off empty cells, so an empty cell no longer means a move exists:
+        // ask whether any direction changes the board.
+        if (GameRules.hasFixedBlockers(modifiers)) {
+            return GameRules.hasLegalMoveWithFixedBlockers(board, rows, columns, game, modifiers)
+        }
+        return hasEmptyCell() || hasMergeAvailable()
+    }
 
     /**
      * Any adjacent pair (neighbor, tile) that [GameRules.canMerge] accepts counts, and in Elements any

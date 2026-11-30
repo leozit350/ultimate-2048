@@ -618,6 +618,18 @@ object GameRules {
         }
     }
 
+    /** Blockers are on and do not move ([GameModifiers.movableBlockers] is off). */
+    fun hasFixedBlockers(options: GameModifiers?): Boolean =
+        options != null && options.hasSpecial(GameModifiers.TILE_BLOCKER) && !options.movableBlockers
+
+    /** [tile] is a blocker that stays put under [options]. */
+    fun isFixedBlocker(options: GameModifiers?, tile: Int): Boolean =
+        hasFixedBlockers(options) && GameModifiers.specialType(tile) == GameModifiers.TILE_BLOCKER
+
+    /** Some direction changes [board] when fixed blockers are walls (see [moveWithFixedBlockers]). */
+    fun hasLegalMoveWithFixedBlockers(board: IntArray, rows: Int, columns: Int, game: Int, options: GameModifiers?): Boolean =
+        (0 until 4).any { !moveWithFixedBlockers(board, rows, columns, it, game, options).contentEquals(board) }
+
     /**
      * Compute a move while treating configured fixed blockers as segment boundaries.
      * [direction]: 0 = toward column 0 along rows (left), 1 = toward row rows-1 (down),
