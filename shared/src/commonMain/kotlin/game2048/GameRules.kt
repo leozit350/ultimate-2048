@@ -83,6 +83,12 @@ object GameRules {
      */
     const val GAME_ELEMENTS = 6
 
+    /**
+     * Party: classic 2048 with a fixed set of special tiles ([partyModifiers]): Wildcards, Bombs,
+     * crumbling Blockers and the rest of [PARTY_WEIGHTS], spawned by weight.
+     */
+    const val GAME_PARTY = 7
+
     const val ELEMENT_FIRE = 0
     const val ELEMENT_WATER = 1
     const val ELEMENT_GRASS = 2
@@ -148,6 +154,7 @@ object GameRules {
     private val BLACKJACK: RuleSet = BlackjackModeRules()
     private val NEGATIVE_POSITIVE: RuleSet = NegativePositiveRules()
     private val ELEMENTS: RuleSet = ElementsRules()
+    private val PARTY: RuleSet = PartyRules()
 
     private var activeGameValue: Int = GAME_2048
     private var activeModifiersValue: GameModifiers = GameModifiers.defaults()
@@ -166,7 +173,7 @@ object GameRules {
 
     fun isValidGame(game: Int): Boolean =
         game == GAME_2048 || game == GAME_THREES || game == GAME_FIBONACCI ||
-            isSignedGame(game) || game == GAME_BLACKJACK || game == GAME_ELEMENTS
+            isSignedGame(game) || game == GAME_BLACKJACK || game == GAME_ELEMENTS || game == GAME_PARTY
 
     /** Modes that use the signed tile encoding ([negativePositiveTile], [negativeNegativeTile]). */
     fun isSignedGame(game: Int): Boolean = game == GAME_NEGATIVE || game == GAME_NEGATIVE_POSITIVE
@@ -182,6 +189,7 @@ object GameRules {
         GAME_BLACKJACK -> BLACKJACK
         GAME_NEGATIVE_POSITIVE -> NEGATIVE_POSITIVE
         GAME_ELEMENTS -> ELEMENTS
+        GAME_PARTY -> PARTY
         else -> CLASSIC
     }
 
@@ -354,6 +362,8 @@ object GameRules {
         // The Blackjack line resolver awards score once for multi-card groups.
         if (game == GAME_BLACKJACK) return 0L
         if (GameModifiers.isSpecialTile(mergedTile)) {
+            // Party bombs and splitters are tools, not merges: they score nothing.
+            if (game == GAME_PARTY) return 0L
             val payload = GameModifiers.specialPayload(mergedTile)
             return if (payload > 0) scoreValue(game, payload) else 0L
         }
@@ -392,6 +402,88 @@ object GameRules {
 
     /** Tile distribution for additive modes; Classic generation remains in SeededRandom. */
     fun additiveSpawnValue(game: Int, valueDraw: Double): Int = rules(game).spawnValue(valueDraw)
+
+    // ---------------------------------------------------------------------------------------
+    // Party
+    // ---------------------------------------------------------------------------------------
+
+    // Party balance, from bot playtests of many seeded games (see "Party balance" in the README):
+    // with these values Party runs a little longer than classic 2048, reaches 2048 a little more
+    // often, and shows a special tile about every 14 moves.
+
+    /** Chance (percent) that a new tile in Party is a special tile instead of a 2 or 4. */
+    const val PARTY_SPECIAL_PERCENT = 7
+
+    /** Relative spawn weight of each special type in Party (index = [GameModifiers] type id). */
+    private val PARTY_WEIGHTS = IntArray(GameModifiers.SPECIAL_TILE_COUNT).also {
+        it[GameModifiers.TILE_WILDCARD] = 5
+        it[GameModifiers.TILE_BOMB] = 2
+        it[GameModifiers.TILE_BLOCKER] = 2
+        it[GameModifiers.TILE_CONVERTER] = 1
+        it[GameModifiers.TILE_SPLITTER] = 1
+    }
+
+    /** Spawn weight of [type] in Party; 0 for types Party never spawns. */
+    fun partyWeight(type: Int): Int = PARTY_WEIGHTS.getOrElse(type) { 0 }
+
+    /** Moves a Party blocker stands before it crumbles. */
+    const val PARTY_BLOCKER_LIFE = 10
+
+    /** The largest tile a Party wildcard doubles; it does not merge with bigger tiles. */
+    const val PARTY_WILDCARD_MAX = 256
+
+    /** Party bombs clear blockers and the four orthogonal neighbours up to this value; bigger tiles survive. */
+    const val PARTY_BOMB_MAX_CLEARED = 64
+
+    /**
+     * The modifiers a run of [game] plays with: Party always uses [partyModifiers], Elements none
+     * (its tiles are not plain numbers), and other modes the [requested] ones. New runs and loaded
+     * saves both go through this, so a save written without modifiers still plays as Party.
+     */
+    fun modifiersFor(game: Int, requested: GameModifiers?): GameModifiers = when (game) {
+        GAME_ELEMENTS -> GameModifiers.defaults()
+        GAME_PARTY -> partyModifiers()
+        else -> requested ?: GameModifiers.defaults()
+    }
+
+    /** The modifiers every Party run uses: its special types, fixed blockers and special spawns. */
+    fun partyModifiers(): GameModifiers {
+        val b = GameModifiers.builder()
+        for (type in PARTY_WEIGHTS.indices) if (PARTY_WEIGHTS[type] > 0) b.enableSpecial(type, true)
+        return b.enableSpawnModifier(GameModifiers.SPAWN_SPECIAL, true).specialSpawnPercent(PARTY_SPECIAL_PERCENT).build()
+    }
+
+    /** The special tile a Party spawn becomes, from a uniform [unit] draw in [0, 1). */
+    fun partySpecialTile(unit: Double): Int {
+        val total = PARTY_WEIGHTS.sum()
+        var pick = min(total - 1, max(0, (unit * total).toInt()))
+        for (type in PARTY_WEIGHTS.indices) {
+            pick -= PARTY_WEIGHTS[type]
+            if (pick < 0) {
+                return if (type == GameModifiers.TILE_BLOCKER) {
+                    GameModifiers.specialTileEffect(type, PARTY_BLOCKER_LIFE)
+                } else {
+                    GameModifiers.specialTile(type)
+                }
+            }
+        }
+        return GameModifiers.specialTile(GameModifiers.TILE_WILDCARD)
+    }
+
+    /** Party's short tile labels: what the tile does, and a blocker's moves left. */
+    private fun partySpecialLabel(tile: Int): String? = when (GameModifiers.specialType(tile)) {
+        GameModifiers.TILE_WILDCARD -> "Wild"
+        GameModifiers.TILE_BOMB -> "Bomb"
+        GameModifiers.TILE_BLOCKER -> GameModifiers.specialPayload(tile).let { if (it > 0) "Wall $it" else "Wall" }
+        GameModifiers.TILE_CONVERTER -> "2→4"
+        GameModifiers.TILE_SPLITTER -> "Split"
+        else -> null
+    }
+
+    private fun partyBombClears(tile: Int): Boolean {
+        if (GameModifiers.specialType(tile) == GameModifiers.TILE_BLOCKER) return true
+        return !GameModifiers.isSpecialTile(tile) && tile <= PARTY_BOMB_MAX_CLEARED
+    }
 
     // ---------------------------------------------------------------------------------------
     // Elements
@@ -596,6 +688,7 @@ object GameRules {
             return if (visible > 0) "+$visible" else visible.toString()
         }
         if (GameModifiers.isSignedValueTile(tile)) return GameModifiers.signedValue(tile).toString()
+        if (game == GAME_PARTY && GameModifiers.isSpecialTile(tile)) partySpecialLabel(tile)?.let { return it }
         if (GameModifiers.isSpecialTile(tile)) return GameModifiers.specialName(GameModifiers.specialType(tile))
         if (isSignedGame(game)) {
             if (isNegativeZeroTile(tile)) return "0" + superscriptNumber(negativeZeroTier(tile))
@@ -773,14 +866,21 @@ object GameRules {
             if (payload <= 0) continue
             val row = index / columns
             val column = index % columns
-            if (type == GameModifiers.TILE_BOMB && options.hasSpecial(type)) {
+            if (type == GameModifiers.TILE_BLOCKER) {
+                // A blocker with a countdown crumbles when it runs out; one without stays for good.
+                board[index] = if (payload > 1) GameModifiers.specialTileEffect(type, payload - 1) else 0
+            } else if (type == GameModifiers.TILE_BOMB && options.hasSpecial(type)) {
                 board[index] = payload
+                val orthogonalOnly = game == GAME_PARTY
                 for (dr in -1..1) {
                     for (dc in -1..1) {
                         if (dr == 0 && dc == 0) continue
+                        if (orthogonalOnly && dr != 0 && dc != 0) continue
                         val r = row + dr
                         val c = column + dc
-                        if (r >= 0 && r < rows && c >= 0 && c < columns) board[r * columns + c] = 0
+                        if (r < 0 || r >= rows || c < 0 || c >= columns) continue
+                        if (game == GAME_PARTY && !partyBombClears(board[r * columns + c])) continue
+                        board[r * columns + c] = 0
                     }
                 }
             } else if (type == GameModifiers.TILE_SPLITTER && options.hasSpecial(type)) {
@@ -1004,7 +1104,10 @@ object GameRules {
                 ) return -1
                 options.converterTo.toLong()
             }
-            GameModifiers.TILE_WILDCARD -> wildcardResult(game, numericValue(game, value).toInt()).toLong()
+            GameModifiers.TILE_WILDCARD -> {
+                if (game == GAME_PARTY && numericValue(game, value) > PARTY_WILDCARD_MAX) return -1
+                wildcardResult(game, numericValue(game, value).toInt()).toLong()
+            }
             GameModifiers.TILE_JOKER -> {
                 if (!options.allowNonstandardResults && !canMerge(game, options, value, value)) return -1
                 2L * numericValue(game, value)
@@ -1160,7 +1263,13 @@ object GameRules {
         override fun singleCellMovement(): Boolean = false
     }
 
-    private class Classic2048Rules : RuleSet {
+    /** Party: classic merges, colours and target, with plain 2 (90%) or 4 spawns. */
+    private class PartyRules : Classic2048Rules() {
+        override fun name(): String = "Party"
+        override fun spawnValue(valueDraw: Double): Int = if (valueDraw < 0.9) 2 else 4
+    }
+
+    private open class Classic2048Rules : RuleSet {
         override fun name(): String = "2048"
         override fun openingTileCount(cells: Int): Int = min(2, cells)
         override fun canMerge(left: Int, right: Int): Boolean =

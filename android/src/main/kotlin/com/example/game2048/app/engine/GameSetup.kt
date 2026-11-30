@@ -37,12 +37,16 @@ object GameSetup {
         GameRules.GAME_NEGATIVE to "Negative",
         GameRules.GAME_NEGATIVE_POSITIVE to "Negative Positive",
         GameRules.GAME_ELEMENTS to "Elements",
+        GameRules.GAME_PARTY to "Party",
     )
 
     /** Short rules shown under the mode buttons for modes that need them. */
     val MODE_NOTES: Map<Int, String> = mapOf(
         GameRules.GAME_ELEMENTS to "Fire beats Grass, Grass beats Water, Water beats Fire. Equal tiles of one " +
             "element merge. Slide a tile into a tile it beats, of equal or lower value, to turn it into your element.",
+        GameRules.GAME_PARTY to "Special tiles join the party. Wild doubles any tile up to 256. Bomb clears " +
+            "walls and tiles of 64 or less beside it. Wall blocks the way and crumbles after 10 moves. 2→4 turns " +
+            "a 2 into a 4. Split breaks a tile into two halves.",
     )
 
     const val MIN_SIDE = 2

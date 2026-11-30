@@ -286,6 +286,11 @@ object SeededRandom {
         if (options.spawnMask == 0) return original
         val draw = unitFromBits(valueDraw.toBits() xor GOLDEN_GAMMA)
 
+        if (gameType == GameRules.GAME_PARTY) {
+            // Party: no specials among the opening tiles; afterwards each type by its weight.
+            if (spawnDirection < 0 || draw >= options.specialSpawnPercent / 100.0) return original
+            return GameRules.partySpecialTile(unitFromBits(auxiliaryDraw.toBits() xor SPECIAL_SALT))
+        }
         if (options.hasSpawnModifier(GameModifiers.SPAWN_SPECIAL) &&
             draw < options.specialSpawnPercent / 100.0 && options.specialMask != 0
         ) {

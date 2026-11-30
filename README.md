@@ -18,6 +18,15 @@ A 2048 game with several rule sets, for Android and the browser. One Kotlin Mult
 - **Negative Positive**: signed tiles where any two tiles of the same sign merge by adding (−2 and −4 make −6). Exact opposites (+8 and −8) delete each other and leave the cell empty, so later tiles in the line slide into the space. Opposites of different sizes do not interact. New tiles are ±1 to ±4 with equal odds. A merge scores the new tile's size; a deletion scores the pair's combined size.
 - **Elements** (being playtested): every tile is a power of two with an element, Fire, Water or Grass. Equal tiles of one element merge. Fire beats Grass, Grass beats Water and Water beats Fire: a tile that slides into a tile it beats, of equal or lower value, turns that tile into its own element (the tile keeps its value, and nothing is removed). A converted or merged tile is locked for the rest of the move. New tiles are 2 (90%) or 4, with a random element. Merges score as in 2048; conversions score nothing. The game ends when the board is full and no merge can ever happen again, that is, when no two neighbouring tiles share a value; conversions alone do not keep it going. Special cells and spawn rules are off in this mode.
 
+- **Party** (being playtested): classic 2048 with special tiles mixed in. About one new tile in 14 is special:
+  - **Wild** doubles any tile up to 256 (it does not merge with bigger tiles).
+  - **Bomb** clears the walls and the tiles of 64 or less directly beside the tile it hits. Bigger tiles survive, and a bomb scores nothing.
+  - **Wall** never moves and crumbles after 10 moves. Its label counts down.
+  - **2→4** turns a 2 into a 4.
+  - **Split** breaks a tile into two halves, if there is room beside it.
+
+  Party picks its own special tiles, so the special cell and spawn options do not apply.
+
 ## Features
 
 - Boards from 2 to 8 cells wide and high.
@@ -27,9 +36,13 @@ A 2048 game with several rule sets, for Android and the browser. One Kotlin Mult
   - **Random seed**: a new seed is drawn when the run starts.
   - **Random**: every tile is rolled fresh, so an undo rerolls the next tile.
 - With either seeded option, a move's new tiles depend on the seed, the direction and the board the move left. Undoing and replaying the same moves gives the same tiles, and a different move rolls new ones.
-- In the web app: optional special cells and spawn rules (blockers, several tiles per move, no tiles after moves).
+- In the web app: optional special cells and spawn rules (blockers, several tiles per move, no tiles after moves). A fixed blocker never moves, so a swipe that only pushes against blockers is not a move, and the game ends when no swipe changes the board.
 - Saved runs with Continue, a saved-games list and a star to keep a run.
 - One animation engine for every mode. A sliding tile shows its own value, and the merge result appears when the merge grows, so unequal merges never show the result twice.
+
+## Party balance
+
+Party's numbers (how often each special tile appears, how long a wall lasts, the wildcard and bomb limits) were tuned with a bot that played thousands of seeded games. A strong bot reaches 2048 in about 65% of Party games against 49% in classic 2048, and a weak bot in about 18% against 13%, so Party is a little more forgiving than classic. Early versions showed why the limits are needed: uncapped wildcards made tiles over a million, bombs that clear everything around them made games that never end, and walls that never crumble ended most games in about 100 moves. These are bot results; human playtesting may still change them.
 
 ## Layout
 

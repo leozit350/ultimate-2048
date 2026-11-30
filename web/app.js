@@ -10,12 +10,15 @@ const MODES = [
   { id: 3, name: 'Negative' },
   { id: 5, name: 'Negative Positive' },
   { id: 6, name: 'Elements' },
+  { id: 7, name: 'Party' },
 ];
 const ELEMENTS = 6;
+const PARTY = 7;
 // Short rules shown under the mode buttons for modes that need them.
 const MODE_NOTES = {
   [ELEMENTS]: 'Fire beats Grass, Grass beats Water, Water beats Fire. Equal tiles of one element merge. ' +
     'Slide a tile into a tile it beats, of equal or lower value, to turn it into your element.',
+  [PARTY]: 'Special tiles join the party. Wild doubles any tile up to 256. Bomb clears walls and tiles of 64 or less beside it. Wall blocks the way and crumbles after 10 moves. 2→4 turns a 2 into a 4. Split breaks a tile into two halves.',
 };
 const BLACKJACK = 4;  // removed mode: old runs are hidden, an old setup falls back to Classic
 const MODE_NAME = Object.fromEntries(MODES.map(m => [m.id, m.name]));
@@ -276,8 +279,9 @@ function renderSetup() {
   $('generation-field').hidden = setup.mode !== 0;
   $('mode-note').textContent = MODE_NOTES[setup.mode] ?? '';
   $('mode-note').hidden = !MODE_NOTES[setup.mode];
-  // Special cells and spawn rules do not apply to Elements (the engine ignores them there).
-  $('special-section').hidden = setup.mode === ELEMENTS;
+  // Special cells and spawn rules do not apply to Elements, and Party has its own (the engine ignores
+  // the setup's choices in both).
+  $('special-section').hidden = setup.mode === ELEMENTS || setup.mode === PARTY;
   for (const r of document.querySelectorAll('input[name=generation]')) r.checked = r.value === setup.generation;
   for (const [bit, cb] of Object.entries(specialBoxes)) cb.checked = setup.specials.has(Number(bit));
   $('movable').checked = setup.movable;

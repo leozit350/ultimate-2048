@@ -168,8 +168,7 @@ class GameController(
         rows = r
         columns = c
         game = config.game
-        // Elements tiles are not plain numbers, so special cells and spawn modifiers do not apply.
-        modifiers = if (game == GameRules.GAME_ELEMENTS) GameModifiers.defaults() else config.modifiers
+        modifiers = GameRules.modifiersFor(game, config.modifiers)
         seed = config.seed
         seeded = config.seeded
         spawnMode = config.spawnMode
@@ -382,7 +381,7 @@ class GameController(
         rows = r
         columns = c
         game = m.game
-        modifiers = GameModifiers.decode(m.modifiersEncoded)
+        modifiers = GameRules.modifiersFor(game, GameModifiers.decode(m.modifiersEncoded))
         seed = m.seed
         seeded = m.seeded
         spawnMode = m.spawnMode

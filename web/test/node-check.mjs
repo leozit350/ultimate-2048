@@ -118,7 +118,7 @@ eq(/^-?\d+$/.test(randomSeedText()), true, 'random seed text');
 
 // 3. Restore and continue, for each mode: the restored run must match the live run at every step.
 const store = new RunStore(null);
-for (const game of [0, 1, 2, 3, 5, 6]) {
+for (const game of [0, 1, 2, 3, 5, 6, 7]) {
   const live = startGame(game);
   for (const d of SCRIPT) {
     if (live.snapshot().isGameOver) break;
