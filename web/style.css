@@ -129,3 +129,18 @@ body:has(.game-view:not([hidden])) { overflow: hidden; overscroll-behavior: none
   position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); max-width: calc(100% - 32px);
   background: var(--text); color: var(--bg); padding: 10px 14px; border-radius: 10px; z-index: 5;
 }
+
+/* More modes menu: the less played modes, each with a one-line description. */
+dialog.sheet {
+  border: 0; border-radius: 14px; padding: 18px; width: min(420px, calc(100vw - 2 * var(--gutter)));
+  background: var(--bg); color: var(--text); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+}
+dialog.sheet::backdrop { background: rgba(60, 58, 50, 0.45); }
+dialog.sheet h2 { margin: 0 0 12px; font-size: 1.25rem; }
+.mode-list { display: flex; flex-direction: column; gap: 8px; max-height: 60vh; overflow-y: auto; }
+.mode-list button { text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; background: var(--card); }
+.mode-list button strong { font-weight: 700; }
+.mode-list button span { font-size: 0.85rem; color: var(--muted); }
+.mode-list button[aria-pressed="true"] { background: var(--selected); color: var(--selected-text); }
+.mode-list button[aria-pressed="true"] span { color: var(--selected-text); }
+.sheet-actions { display: flex; justify-content: flex-end; margin-top: 12px; }

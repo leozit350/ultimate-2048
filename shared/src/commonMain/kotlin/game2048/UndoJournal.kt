@@ -808,7 +808,7 @@ class UndoJournal private constructor(
                         )
                     }
                 }
-            } else if (gameType == GameRules.GAME_ELEMENTS) {
+            } else if (GameRules.usesElementTiles(gameType)) {
                 // highestMerge only matters for migrating legacy journals, which predate Elements.
                 gain += GameRules.resolveElementsLine(line, 0, lineLength - 1, gameType, modifiers)
             } else if (gameType == GameRules.GAME_NEGATIVE_POSITIVE) {
@@ -877,9 +877,12 @@ class UndoJournal private constructor(
         return MoveOutcome(gain, highest)
     }
 
-    /** A merge either way, or in Elements a pair that a conversion can still make mergeable. */
+    /**
+     * A merge either way (Clash merges only one way round), or in Elements a pair that a conversion
+     * can still make mergeable.
+     */
     private fun canInteract(a: Int, b: Int): Boolean =
-        GameRules.canMerge(gameType, modifiers, a, b) ||
+        GameRules.canMerge(gameType, modifiers, a, b) || GameRules.canMerge(gameType, modifiers, b, a) ||
             (b != 0 && GameRules.elementsMergeReachable(gameType, a, b))
 
     fun hasLegalMove(board: IntArray): Boolean {

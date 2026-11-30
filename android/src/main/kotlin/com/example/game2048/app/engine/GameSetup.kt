@@ -37,15 +37,39 @@ object GameSetup {
         GameRules.GAME_NEGATIVE to "Negative",
         GameRules.GAME_NEGATIVE_POSITIVE to "Negative Positive",
         GameRules.GAME_ELEMENTS to "Elements",
+        GameRules.GAME_CLASH to "Clash",
         GameRules.GAME_PARTY to "Party",
         GameRules.GAME_LIGHT to "Light",
         GameRules.GAME_PRISM to "Prism",
     )
 
+    /** The main modes, shown as buttons; every other mode is under More. */
+    val MAIN_MODES: Set<Int> = setOf(
+        GameRules.GAME_2048, GameRules.GAME_THREES, GameRules.GAME_FIBONACCI, GameRules.GAME_NEGATIVE,
+    )
+
+    /** The modes under More, in menu order, with a one-line description each. */
+    val MORE_MODES: List<Triple<Int, String, String>> = MODES.filter { it.first !in MAIN_MODES }.map { (type, name) ->
+        Triple(type, name, MORE_TAGLINES[type] ?: "")
+    }
+
+    private val MORE_TAGLINES: Map<Int, String>
+        get() = mapOf(
+            GameRules.GAME_NEGATIVE_POSITIVE to "Signed tiles. Exact opposites cancel out.",
+            GameRules.GAME_ELEMENTS to "Fire, Water, Grass: convert the tiles you beat.",
+            GameRules.GAME_CLASH to "Fire, Water, Grass: merge only the winning way round.",
+            GameRules.GAME_PARTY to "Classic with Wild, Bomb, Wall and more.",
+            GameRules.GAME_LIGHT to "Mix red, green and blue into white.",
+            GameRules.GAME_PRISM to "Light where every colour levels up.",
+        )
+
     /** Short rules shown under the mode buttons for modes that need them. */
     val MODE_NOTES: Map<Int, String> = mapOf(
         GameRules.GAME_ELEMENTS to "Fire beats Grass, Grass beats Water, Water beats Fire. Equal tiles of one " +
             "element merge. Slide a tile into a tile it beats, of equal or lower value, to turn it into your element.",
+        GameRules.GAME_CLASH to "Fire beats Grass, Grass beats Water, Water beats Fire. Equal tiles of one " +
+            "element merge. Equal tiles of different elements merge only when the winner slides into the " +
+            "loser, and the result takes the winner's element.",
         GameRules.GAME_PARTY to "Special tiles join the party. Wild doubles any tile up to 256. Bomb clears " +
             "walls and tiles of 64 or less beside it. Wall blocks the way and crumbles after 10 moves. 2→4 turns " +
             "a 2 into a 4. Split breaks a tile into two halves.",

@@ -99,6 +99,13 @@ object GameRules {
     /** Prism: Light, where two equal tiles of any colour make the next level of that colour. */
     const val GAME_PRISM = 9
 
+    /**
+     * Clash: Elements tiles where nothing converts. Equal tiles of one element merge; equal tiles of
+     * different elements merge only when the tile sliding in beats the tile it hits, and the result
+     * takes the winner's element. A loser sliding into a winner just stops.
+     */
+    const val GAME_CLASH = 10
+
     const val LIGHT_RED = 1
     const val LIGHT_GREEN = 2
     const val LIGHT_BLUE = 4
@@ -170,6 +177,7 @@ object GameRules {
     private val NEGATIVE_POSITIVE: RuleSet = NegativePositiveRules()
     private val ELEMENTS: RuleSet = ElementsRules()
     private val PARTY: RuleSet = PartyRules()
+    private val CLASH: RuleSet = ClashRules()
     private val LIGHT: RuleSet = LightRules(everyColourLevels = false)
     private val PRISM: RuleSet = LightRules(everyColourLevels = true)
 
@@ -191,7 +199,7 @@ object GameRules {
     fun isValidGame(game: Int): Boolean =
         game == GAME_2048 || game == GAME_THREES || game == GAME_FIBONACCI ||
             isSignedGame(game) || game == GAME_BLACKJACK || game == GAME_ELEMENTS || game == GAME_PARTY ||
-            isLightGame(game)
+            isLightGame(game) || game == GAME_CLASH
 
     /** Modes that use the signed tile encoding ([negativePositiveTile], [negativeNegativeTile]). */
     fun isSignedGame(game: Int): Boolean = game == GAME_NEGATIVE || game == GAME_NEGATIVE_POSITIVE
@@ -207,6 +215,7 @@ object GameRules {
         GAME_BLACKJACK -> BLACKJACK
         GAME_NEGATIVE_POSITIVE -> NEGATIVE_POSITIVE
         GAME_ELEMENTS -> ELEMENTS
+        GAME_CLASH -> CLASH
         GAME_PARTY -> PARTY
         GAME_LIGHT -> LIGHT
         GAME_PRISM -> PRISM
@@ -355,7 +364,7 @@ object GameRules {
 
     /** The value a tile counts as for the win target: Elements tiles count as their number. */
     fun victoryValue(game: Int, tileValue: Int): Int = when {
-        game == GAME_ELEMENTS && isElementTile(tileValue) -> elementValue(tileValue)
+        usesElementTiles(game) && isElementTile(tileValue) -> elementValue(tileValue)
         isLightGame(game) && isLightTile(tileValue) -> lightVictoryValue(game, tileValue)
         else -> victoryValue(tileValue)
     }
@@ -459,12 +468,12 @@ object GameRules {
     const val PARTY_BOMB_MAX_CLEARED = 64
 
     /**
-     * The modifiers a run of [game] plays with: Party always uses [partyModifiers], Elements, Light
-     * and Prism none (their tiles are not plain numbers), and other modes the [requested] ones. New runs and loaded
+     * The modifiers a run of [game] plays with: Party always uses [partyModifiers], Elements, Clash,
+     * Light and Prism none (their tiles are not plain numbers), and other modes the [requested] ones. New runs and loaded
      * saves both go through this, so a save written without modifiers still plays as Party.
      */
     fun modifiersFor(game: Int, requested: GameModifiers?): GameModifiers = when (game) {
-        GAME_ELEMENTS, GAME_LIGHT, GAME_PRISM -> GameModifiers.defaults()
+        GAME_ELEMENTS, GAME_CLASH, GAME_LIGHT, GAME_PRISM -> GameModifiers.defaults()
         GAME_PARTY -> partyModifiers()
         else -> requested ?: GameModifiers.defaults()
     }
@@ -656,6 +665,19 @@ object GameRules {
         return (value.countTrailingZeroBits() shl 2) or (element + 1)
     }
 
+    /** Elements and Clash share the element tiles, spawns, colours and line resolver. */
+    fun usesElementTiles(game: Int): Boolean = game == GAME_ELEMENTS || game == GAME_CLASH
+
+    /**
+     * Clash merge of [mover] sliding into [stationary]: equal values, and the same element or a
+     * mover that beats the stationary tile. Unlike other modes the order matters, so callers pass the
+     * moving tile first (the live loop and [resolveElementsLine] both do).
+     */
+    fun clashCanMerge(mover: Int, stationary: Int): Boolean =
+        isElementTile(mover) && isElementTile(stationary) &&
+            elementValue(mover) == elementValue(stationary) && (mover ushr 2) < ELEMENT_MAX_POWER &&
+            (elementOf(mover) == elementOf(stationary) || elementBeats(elementOf(mover), elementOf(stationary)))
+
     fun isElementTile(tile: Int): Boolean {
         if (tile <= 0 || GameModifiers.isSpecialTile(tile) || GameModifiers.isSignedValueTile(tile)) return false
         val power = tile ushr 2
@@ -831,7 +853,7 @@ object GameRules {
                 return "21" + superscriptNumber(BlackjackRules.powerRank(tile))
             }
         }
-        if (game == GAME_ELEMENTS && isElementTile(tile)) return elementValue(tile).toString()
+        if (usesElementTiles(game) && isElementTile(tile)) return elementValue(tile).toString()
         if (isLightGame(game) && isLightTile(tile)) return lightLevel(tile).toString()
         if (game == GAME_NEGATIVE_POSITIVE && !GameModifiers.isSpecialTile(tile)) {
             val visible = negativeSignedValue(tile)
@@ -952,7 +974,7 @@ object GameRules {
             }
             return
         }
-        if (game == GAME_ELEMENTS) {
+        if (usesElementTiles(game)) {
             resolveElementsLine(line, start, end, game, options)
             return
         }
@@ -1316,7 +1338,7 @@ object GameRules {
     private fun isValidModeValue(game: Int, value: Int): Boolean {
         if (value <= 0 || GameModifiers.isSpecialTile(value)) return false
         if (game == GAME_BLACKJACK) return BlackjackRules.isCard(value) || BlackjackRules.isPower(value)
-        if (game == GAME_ELEMENTS) return isElementTile(value)
+        if (usesElementTiles(game)) return isElementTile(value)
         if (isLightGame(game)) return isLightTile(value)
         if (isSignedGame(game)) {
             if (isNegativeZeroTile(value)) return game == GAME_NEGATIVE
@@ -1592,6 +1614,23 @@ object GameRules {
             if (isLightTile(value)) LIGHT_COLORS[lightMask(value)] else CLASSIC_TILE_COLORS[0]
         override fun tileTextColor(value: Int): Int =
             if (isLightTile(value) && lightTextIsDark(lightMask(value))) argb(0xff3c3a32) else argb(0xffffffff)
+    }
+
+    /** Clash: Elements tiles that merge only the right way round, see [clashCanMerge]. */
+    private class ClashRules : RuleSet {
+        override fun name(): String = "Clash"
+        override fun openingTileCount(cells: Int): Int = min(2, cells)
+        override fun canMerge(left: Int, right: Int): Boolean = clashCanMerge(left, right)
+        override fun mergeResult(left: Int, right: Int): Int {
+            if (!canMerge(left, right)) throw IllegalArgumentException("Tiles cannot merge")
+            return elementTile(elementValue(left) * 2, elementOf(left))
+        }
+        override fun scoreValue(tileValue: Int): Long = ELEMENTS.scoreValue(tileValue)
+        override fun targetTile(): Int = 2048
+        override fun singleCellMovement(): Boolean = false
+        override fun spawnValue(valueDraw: Double): Int = elementsSpawnValue(valueDraw, 0.0)
+        override fun tileColor(value: Int): Int = ELEMENTS.tileColor(value)
+        override fun tileTextColor(value: Int): Int = ELEMENTS.tileTextColor(value)
     }
 
     private class FibonacciAddRules : AdditiveRules() {

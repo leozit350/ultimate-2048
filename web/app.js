@@ -10,6 +10,7 @@ const MODES = [
   { id: 3, name: 'Negative' },
   { id: 5, name: 'Negative Positive' },
   { id: 6, name: 'Elements' },
+  { id: 10, name: 'Clash' },
   { id: 7, name: 'Party' },
   { id: 8, name: 'Light' },
   { id: 9, name: 'Prism' },
@@ -18,11 +19,24 @@ const ELEMENTS = 6;
 const PARTY = 7;
 const LIGHT = 8;
 const PRISM = 9;
+const CLASH = 10;
+// The main modes get their own buttons; the rest are under More, each with a one-line description.
+const MAIN_MODES = new Set([0, 1, 2, 3]);
+const MORE_TAGLINES = {
+  5: 'Signed tiles. Exact opposites cancel out.',
+  [ELEMENTS]: 'Fire, Water, Grass: convert the tiles you beat.',
+  [CLASH]: 'Fire, Water, Grass: merge only the winning way round.',
+  [PARTY]: 'Classic with Wild, Bomb, Wall and more.',
+  [LIGHT]: 'Mix red, green and blue into white.',
+  [PRISM]: 'Light where every colour levels up.',
+};
 // Short rules shown under the mode buttons for modes that need them.
 const MODE_NOTES = {
   [ELEMENTS]: 'Fire beats Grass, Grass beats Water, Water beats Fire. Equal tiles of one element merge. ' +
     'Slide a tile into a tile it beats, of equal or lower value, to turn it into your element.',
   [PARTY]: 'Special tiles join the party. Wild doubles any tile up to 256. Bomb clears walls and tiles of 64 or less beside it. Wall blocks the way and crumbles after 10 moves. 2→4 turns a 2 into a 4. Split breaks a tile into two halves.',
+  [CLASH]: 'Fire beats Grass, Grass beats Water, Water beats Fire. Equal tiles of one element merge. ' +
+    "Equal tiles of different elements merge only when the winner slides into the loser, and the result takes the winner's element.",
   [LIGHT]: 'Red, green and blue tiles. Two different ones make yellow, cyan or magenta, and two different of those make white. Only white levels up: two equal whites make the next level. Reach white 8.',
   [PRISM]: 'Light where every colour levels up: two equal tiles of any colour make the next level, and colours mix only at the same level. Reach white 5.',
 };
@@ -271,9 +285,12 @@ function leaveToSetup() {
 function saveSettings() { store.saveSettings(currentSettingsMeta()); }
 
 function renderSetup() {
-  for (const b of document.querySelectorAll('#modes button')) {
+  for (const b of document.querySelectorAll('#modes button[data-mode], #more-mode-list button')) {
     b.setAttribute('aria-pressed', String(Number(b.dataset.mode) === setup.mode));
   }
+  const more = MAIN_MODES.has(setup.mode) ? null : MODE_NAME[setup.mode];
+  $('more-mode').textContent = more ? `More: ${more}` : 'More…';
+  $('more-mode').setAttribute('aria-pressed', String(!!more));
   for (const id of ['cols', 'rows']) {
     for (const b of $(id).children) b.setAttribute('aria-pressed', String(Number(b.dataset.n) === setup[id]));
   }
@@ -285,9 +302,9 @@ function renderSetup() {
   $('generation-field').hidden = setup.mode !== 0;
   $('mode-note').textContent = MODE_NOTES[setup.mode] ?? '';
   $('mode-note').hidden = !MODE_NOTES[setup.mode];
-  // Special cells and spawn rules do not apply to Elements, Light or Prism, and Party has its own (the
-  // engine ignores the setup's choices in all four).
-  $('special-section').hidden = [ELEMENTS, PARTY, LIGHT, PRISM].includes(setup.mode);
+  // Special cells and spawn rules do not apply to Elements, Clash, Light or Prism, and Party has its own
+  // (the engine ignores the setup's choices in all five).
+  $('special-section').hidden = [ELEMENTS, CLASH, PARTY, LIGHT, PRISM].includes(setup.mode);
   for (const r of document.querySelectorAll('input[name=generation]')) r.checked = r.value === setup.generation;
   for (const [bit, cb] of Object.entries(specialBoxes)) cb.checked = setup.specials.has(Number(bit));
   $('movable').checked = setup.movable;
@@ -310,13 +327,33 @@ const specialBoxes = {};
 
 function buildSetup() {
   const modes = $('modes');
+  const moreList = $('more-mode-list');
+  const dialog = $('more-modes');
   for (const m of MODES) {
-    const b = el('button', 'mode', m.name);
-    b.type = 'button';
-    b.dataset.mode = String(m.id);
-    b.onclick = () => { setup.mode = m.id; saveSettings(); renderSetup(); };
-    modes.appendChild(b);
+    if (MAIN_MODES.has(m.id)) {
+      const b = el('button', 'mode', m.name);
+      b.type = 'button';
+      b.dataset.mode = String(m.id);
+      b.onclick = () => { setup.mode = m.id; saveSettings(); renderSetup(); };
+      modes.appendChild(b);
+    } else {
+      const b = el('button', 'mode');
+      b.type = 'button';
+      b.dataset.mode = String(m.id);
+      b.append(el('strong', '', m.name), el('span', '', MORE_TAGLINES[m.id] ?? ''));
+      b.onclick = () => { setup.mode = m.id; saveSettings(); renderSetup(); dialog.close(); };
+      moreList.appendChild(b);
+    }
   }
+  const moreButton = el('button', 'mode', 'More…');
+  moreButton.type = 'button';
+  moreButton.id = 'more-mode';
+  moreButton.setAttribute('aria-haspopup', 'dialog');
+  moreButton.onclick = () => dialog.showModal();
+  modes.appendChild(moreButton);
+  $('more-modes-close').onclick = () => dialog.close();
+  // A click on the backdrop (outside the menu box) closes it too.
+  dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
   for (const id of ['cols', 'rows']) {
     for (let n = 2; n <= 8; n++) {
       const b = el('button', '', String(n));

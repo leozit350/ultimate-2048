@@ -18,6 +18,7 @@ A 2048 game with several rule sets, for Android and the browser. One Kotlin Mult
 - **Negative Positive**: signed tiles where any two tiles of the same sign merge by adding (−2 and −4 make −6). Exact opposites (+8 and −8) delete each other and leave the cell empty, so later tiles in the line slide into the space. Opposites of different sizes do not interact. New tiles are ±1 to ±4 with equal odds. A merge scores the new tile's size; a deletion scores the pair's combined size.
 - **Elements** (being playtested): every tile is a power of two with an element, Fire, Water or Grass. Equal tiles of one element merge. Fire beats Grass, Grass beats Water and Water beats Fire: a tile that slides into a tile it beats, of equal or lower value, turns that tile into its own element (the tile keeps its value, and nothing is removed). A converted or merged tile is locked for the rest of the move. New tiles are 2 (90%) or 4, with a random element. Merges score as in 2048; conversions score nothing. The game ends when the board is full and no merge can ever happen again, that is, when no two neighbouring tiles share a value; conversions alone do not keep it going. Special cells and spawn rules are off in this mode.
 
+- **Clash** (being playtested): Elements without conversions. Equal tiles of one element merge. Equal tiles of different elements merge only when the tile sliding in beats the tile it hits, and the result takes the winner's element (Fire 8 sliding into Grass 8 makes Fire 16); the other way round, the tiles just stop. Bot playtests put it at about the same difficulty as Elements.
 - **Party** (being playtested): classic 2048 with special tiles mixed in. About one new tile in 14 is special:
   - **Wild** doubles any tile up to 256 (it does not merge with bigger tiles).
   - **Bomb** clears the walls and the tiles of 64 or less directly beside the tile it hits. Bigger tiles survive, and a bomb scores nothing.
@@ -30,6 +31,8 @@ A 2048 game with several rule sets, for Android and the browser. One Kotlin Mult
 - **Prism** (being playtested): Light where every colour levels up. Two equal tiles of any colour make the next level of that colour, and colours mix only at the same level (red 2 and green 2 make yellow 2). Make white 5 to win.
 
 ## Features
+
+- The setup screen shows the main modes (2048, Threes, Fibonacci Add and Negative) as buttons; the others are under **More**, a menu with a one-line description of each.
 
 - Boards from 2 to 8 cells wide and high.
 - Undo with a chosen depth (none, 1 move, 5 moves or unlimited).

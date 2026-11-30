@@ -249,6 +249,7 @@ private fun SetupScreen(
     var revision by remember { mutableIntStateOf(0) }
     val runs = remember(revision) { store.listRuns().filter { !it.lost } }
     var loadOpen by remember { mutableStateOf(false) }
+    var moreModesOpen by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<SaveStore.RunInfo?>(null) }
 
     val matching = runs.firstOrNull { run ->
@@ -318,9 +319,12 @@ private fun SetupScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    GameSetup.MODES.forEach { (type, name) ->
+                    GameSetup.MODES.filter { it.first in GameSetup.MAIN_MODES }.forEach { (type, name) ->
                         Pill(name, choice.gameType == type) { onChoiceChange(choice.copy(gameType = type)) }
                     }
+                    // Less played modes live under More; it shows the chosen one when it is one of them.
+                    val moreChoice = GameSetup.MORE_MODES.firstOrNull { it.first == choice.gameType }
+                    Pill(moreChoice?.let { "More: ${it.second}" } ?: "More…", moreChoice != null) { moreModesOpen = true }
                 }
                 GameSetup.MODE_NOTES[choice.gameType]?.let { note ->
                     Text(note, fontSize = 13.sp, color = Ink.copy(alpha = 0.75f), modifier = Modifier.padding(top = 8.dp))
@@ -375,6 +379,43 @@ private fun SetupScreen(
                 Text(choice.seedOption.note, fontSize = 13.sp, color = Muted, lineHeight = 18.sp)
             }
         }
+    }
+
+    if (moreModesOpen) {
+        AlertDialog(
+            onDismissRequest = { moreModesOpen = false },
+            title = { Text("More modes") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    GameSetup.MORE_MODES.forEach { (type, name, tagline) ->
+                        val selected = choice.gameType == type
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = if (selected) Selected else CardBg),
+                            onClick = {
+                                onChoiceChange(choice.copy(gameType = type))
+                                moreModesOpen = false
+                            },
+                        ) {
+                            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                                Text(name, fontWeight = FontWeight.Bold, color = if (selected) SelectedText else Ink)
+                                Text(
+                                    tagline,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (selected) SelectedText else Muted,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { moreModesOpen = false }) { Text("Close") } },
+        )
     }
 
     if (loadOpen) {
