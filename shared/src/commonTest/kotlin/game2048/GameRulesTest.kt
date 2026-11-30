@@ -91,7 +91,8 @@ class GameRulesTest {
     fun gameNamesAndValidity() {
         assertTrue(GameRules.isValidGame(GameRules.GAME_NEGATIVE))
         assertTrue(GameRules.isValidGame(GameRules.GAME_PARTY))
-        assertFalse(GameRules.isValidGame(8))
+        assertTrue(GameRules.isValidGame(GameRules.GAME_PRISM))
+        assertFalse(GameRules.isValidGame(10))
         assertEquals("Blackjack", GameRules.gameName(GameRules.GAME_BLACKJACK))
         assertEquals("Fibonacci Add", GameRules.gameName(GameRules.GAME_FIBONACCI))
         GameRules.configure(42)

@@ -227,6 +227,11 @@ object SeededRandom {
             }
             return applySpawnModifiers(value, magnitudeDraw, generation, signDraw)
         }
+        if (GameRules.isLightGame(gameType)) {
+            val valueDraw = nextDouble()
+            ++spawnOrdinal
+            return GameRules.lightSpawn(valueDraw, grid)
+        }
         if (gameType == GameRules.GAME_ELEMENTS) {
             // One main-stream draw for the value, as the additive modes; the element comes from the
             // side stream Negative uses for signs, so restores rewind both by the placement count.

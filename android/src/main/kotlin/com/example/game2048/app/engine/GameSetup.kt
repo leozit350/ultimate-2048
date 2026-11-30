@@ -38,6 +38,8 @@ object GameSetup {
         GameRules.GAME_NEGATIVE_POSITIVE to "Negative Positive",
         GameRules.GAME_ELEMENTS to "Elements",
         GameRules.GAME_PARTY to "Party",
+        GameRules.GAME_LIGHT to "Light",
+        GameRules.GAME_PRISM to "Prism",
     )
 
     /** Short rules shown under the mode buttons for modes that need them. */
@@ -47,6 +49,11 @@ object GameSetup {
         GameRules.GAME_PARTY to "Special tiles join the party. Wild doubles any tile up to 256. Bomb clears " +
             "walls and tiles of 64 or less beside it. Wall blocks the way and crumbles after 10 moves. 2→4 turns " +
             "a 2 into a 4. Split breaks a tile into two halves.",
+        GameRules.GAME_LIGHT to "Red, green and blue tiles. Two different ones make yellow, cyan or magenta, and two " +
+            "different of those make white. Only white levels up: two equal whites make the next " +
+            "level. Reach white 8.",
+        GameRules.GAME_PRISM to "Light where every colour levels up: two equal tiles of any colour make the next level, " +
+            "and colours mix only at the same level. Reach white 5.",
     )
 
     const val MIN_SIDE = 2

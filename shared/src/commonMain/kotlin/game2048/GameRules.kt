@@ -89,6 +89,21 @@ object GameRules {
      */
     const val GAME_PARTY = 7
 
+    /**
+     * Light: tiles are coloured light. Two different primaries (red, green, blue) make a secondary
+     * (yellow, cyan, magenta), and two different secondaries make white. Only white levels up: two
+     * equal whites make the next level. See [lightTile].
+     */
+    const val GAME_LIGHT = 8
+
+    /** Prism: Light, where two equal tiles of any colour make the next level of that colour. */
+    const val GAME_PRISM = 9
+
+    const val LIGHT_RED = 1
+    const val LIGHT_GREEN = 2
+    const val LIGHT_BLUE = 4
+    const val LIGHT_WHITE = 7
+
     const val ELEMENT_FIRE = 0
     const val ELEMENT_WATER = 1
     const val ELEMENT_GRASS = 2
@@ -155,6 +170,8 @@ object GameRules {
     private val NEGATIVE_POSITIVE: RuleSet = NegativePositiveRules()
     private val ELEMENTS: RuleSet = ElementsRules()
     private val PARTY: RuleSet = PartyRules()
+    private val LIGHT: RuleSet = LightRules(everyColourLevels = false)
+    private val PRISM: RuleSet = LightRules(everyColourLevels = true)
 
     private var activeGameValue: Int = GAME_2048
     private var activeModifiersValue: GameModifiers = GameModifiers.defaults()
@@ -173,7 +190,8 @@ object GameRules {
 
     fun isValidGame(game: Int): Boolean =
         game == GAME_2048 || game == GAME_THREES || game == GAME_FIBONACCI ||
-            isSignedGame(game) || game == GAME_BLACKJACK || game == GAME_ELEMENTS || game == GAME_PARTY
+            isSignedGame(game) || game == GAME_BLACKJACK || game == GAME_ELEMENTS || game == GAME_PARTY ||
+            isLightGame(game)
 
     /** Modes that use the signed tile encoding ([negativePositiveTile], [negativeNegativeTile]). */
     fun isSignedGame(game: Int): Boolean = game == GAME_NEGATIVE || game == GAME_NEGATIVE_POSITIVE
@@ -190,6 +208,8 @@ object GameRules {
         GAME_NEGATIVE_POSITIVE -> NEGATIVE_POSITIVE
         GAME_ELEMENTS -> ELEMENTS
         GAME_PARTY -> PARTY
+        GAME_LIGHT -> LIGHT
+        GAME_PRISM -> PRISM
         else -> CLASSIC
     }
 
@@ -334,8 +354,11 @@ object GameRules {
         if (GameModifiers.isSpecialTile(tileValue)) GameModifiers.specialPayload(tileValue) else tileValue
 
     /** The value a tile counts as for the win target: Elements tiles count as their number. */
-    fun victoryValue(game: Int, tileValue: Int): Int =
-        if (game == GAME_ELEMENTS && isElementTile(tileValue)) elementValue(tileValue) else victoryValue(tileValue)
+    fun victoryValue(game: Int, tileValue: Int): Int = when {
+        game == GAME_ELEMENTS && isElementTile(tileValue) -> elementValue(tileValue)
+        isLightGame(game) && isLightTile(tileValue) -> lightVictoryValue(game, tileValue)
+        else -> victoryValue(tileValue)
+    }
 
     /**
      * Threes restore score: the sum of [ThreesRules.scoreValue] over every board cell (3 = 3,
@@ -436,12 +459,12 @@ object GameRules {
     const val PARTY_BOMB_MAX_CLEARED = 64
 
     /**
-     * The modifiers a run of [game] plays with: Party always uses [partyModifiers], Elements none
-     * (its tiles are not plain numbers), and other modes the [requested] ones. New runs and loaded
+     * The modifiers a run of [game] plays with: Party always uses [partyModifiers], Elements, Light
+     * and Prism none (their tiles are not plain numbers), and other modes the [requested] ones. New runs and loaded
      * saves both go through this, so a save written without modifiers still plays as Party.
      */
     fun modifiersFor(game: Int, requested: GameModifiers?): GameModifiers = when (game) {
-        GAME_ELEMENTS -> GameModifiers.defaults()
+        GAME_ELEMENTS, GAME_LIGHT, GAME_PRISM -> GameModifiers.defaults()
         GAME_PARTY -> partyModifiers()
         else -> requested ?: GameModifiers.defaults()
     }
@@ -484,6 +507,132 @@ object GameRules {
         if (GameModifiers.specialType(tile) == GameModifiers.TILE_BLOCKER) return true
         return !GameModifiers.isSpecialTile(tile) && tile <= PARTY_BOMB_MAX_CLEARED
     }
+
+    // ---------------------------------------------------------------------------------------
+    // Light and Prism
+    // ---------------------------------------------------------------------------------------
+
+    /** The highest level a Light or Prism tile reaches. */
+    private const val LIGHT_MAX_LEVEL = 24
+
+    fun isLightGame(game: Int): Boolean = game == GAME_LIGHT || game == GAME_PRISM
+
+    /**
+     * A Light tile: `(level << 3) | mask`. [mask] is the colour as red, green and blue bits (1 red,
+     * 2 green, 4 blue, 3 yellow, 6 cyan, 5 magenta, 7 white); [level] starts at 1.
+     */
+    fun lightTile(mask: Int, level: Int): Int {
+        if (mask !in 1..7) throw IllegalArgumentException("Light colour must be 1 to 7")
+        if (level !in 1..LIGHT_MAX_LEVEL) throw IllegalArgumentException("Light level must be 1 to $LIGHT_MAX_LEVEL")
+        return (level shl 3) or mask
+    }
+
+    fun isLightTile(tile: Int): Boolean =
+        tile > 0 && (tile and 7) != 0 && (tile ushr 3) in 1..LIGHT_MAX_LEVEL
+
+    fun lightMask(tile: Int): Int = tile and 7
+
+    fun lightLevel(tile: Int): Int = tile ushr 3
+
+    /**
+     * What a Light tile is worth, for the score: a primary is 1, a secondary 2 and
+     * white 4 at level 1, and every level doubles. Every merge adds two equal values, as in 2048.
+     */
+    fun lightValue(tile: Int): Int =
+        if (isLightTile(tile)) (1 shl (lightLevel(tile) - 1)) shl (lightMask(tile).countOneBits() - 1) else 0
+
+    /**
+     * Light merges, at one level: two different primaries make their secondary, two different
+     * secondaries make white, and two equal tiles make the next level when they may level up (white
+     * always, any colour in Prism). A primary never merges with a secondary, and white merges only with
+     * white.
+     */
+    fun lightCanMerge(left: Int, right: Int, everyColourLevels: Boolean): Boolean {
+        if (!isLightTile(left) || !isLightTile(right) || lightLevel(left) != lightLevel(right)) return false
+        val a = lightMask(left)
+        val b = lightMask(right)
+        if (a == b) return (everyColourLevels || a == LIGHT_WHITE) && lightLevel(left) < LIGHT_MAX_LEVEL
+        val bits = a.countOneBits()
+        return bits == b.countOneBits() && bits < 3
+    }
+
+    fun lightMergeResult(left: Int, right: Int, everyColourLevels: Boolean): Int {
+        if (!lightCanMerge(left, right, everyColourLevels)) throw IllegalArgumentException("Tiles cannot merge")
+        val a = lightMask(left)
+        val b = lightMask(right)
+        return if (a == b) lightTile(a, lightLevel(left) + 1) else lightTile(a or b, lightLevel(left))
+    }
+
+    /** Light spawns without a board: a level-1 primary, red, green or blue with equal odds. */
+    fun lightSpawnValue(valueDraw: Double): Int = lightTile(1 shl min(2, max(0, (valueDraw * 3.0).toInt())), 1)
+
+    // Balance, from bot playtests of many seeded games (see "Light and Prism balance" in the README).
+    // With purely random primaries a board fills with colours that cannot pair up: Light games
+    // lasted about 180 moves. Favouring the colours the board lacks more than doubles that; spawning
+    // secondaries or whites made it worse.
+
+    /** How strongly a spawn favours the primaries (and the parts of the secondaries) the board lacks. */
+    private const val LIGHT_BALANCE_STRENGTH = 4
+
+    /** The white level that wins: Light 8, Prism 5 (Prism splits the board into more colours). */
+    fun lightWinLevel(game: Int): Int = if (game == GAME_PRISM) 5 else 8
+
+    /**
+     * What a Light or Prism tile counts as for the win target (2048, like every mode): only white
+     * counts, and white at [lightWinLevel] counts as 2048.
+     */
+    private fun lightVictoryValue(game: Int, tile: Int): Int {
+        if (lightMask(tile) != LIGHT_WHITE) return 0
+        val shift = lightLevel(tile) + 11 - lightWinLevel(game)
+        return if (shift < 0) 0 else 1 shl min(shift, 30)
+    }
+
+    /**
+     * A Light or Prism spawn: always a level-1 primary, chosen with one uniform [draw] and weighted
+     * toward what the board ([grid], may be null) lacks. Each primary gets weight 1, plus
+     * [LIGHT_BALANCE_STRENGTH] for every primary of that colour it is behind the most common one, plus
+     * the same for every secondary it helps make that is behind the most common secondary. It depends
+     * only on the draw and the board, so seeded replays and undo stay exact.
+     */
+    fun lightSpawn(draw: Double, grid: Array<IntArray>?): Int {
+        if (grid == null) return lightSpawnValue(draw)
+        val primaries = IntArray(3) // red, green, blue
+        val secondaries = IntArray(3) // yellow (red+green), cyan (green+blue), magenta (red+blue)
+        for (row in grid) for (tile in row) {
+            if (!isLightTile(tile)) continue
+            when (lightMask(tile)) {
+                LIGHT_RED -> primaries[0]++
+                LIGHT_GREEN -> primaries[1]++
+                LIGHT_BLUE -> primaries[2]++
+                3 -> secondaries[0]++
+                6 -> secondaries[1]++
+                5 -> secondaries[2]++
+            }
+        }
+        val weights = IntArray(3) { LIGHT_BALANCE_STRENGTH * (primaries.max() - primaries[it]) + 1 }
+        val parts = arrayOf(intArrayOf(0, 1), intArrayOf(1, 2), intArrayOf(0, 2))
+        for (k in 0 until 3) for (p in parts[k]) weights[p] += LIGHT_BALANCE_STRENGTH * (secondaries.max() - secondaries[k])
+        var pick = draw * weights.sum()
+        for (i in 0 until 3) {
+            pick -= weights[i]
+            if (pick < 0) return lightTile(1 shl i, 1)
+        }
+        return lightTile(LIGHT_BLUE, 1)
+    }
+
+    private val LIGHT_COLORS = intArrayOf(
+        0,
+        argb(0xffe53935), // red
+        argb(0xff43a047), // green
+        argb(0xfffdd835), // yellow
+        argb(0xff1e88e5), // blue
+        argb(0xffd42ad4), // magenta
+        argb(0xff26c6da), // cyan
+        argb(0xffffffff), // white
+    )
+
+    /** Dark text on the light colours (yellow, cyan, white), white text on the rest. */
+    private fun lightTextIsDark(mask: Int): Boolean = mask == 3 || mask == 6 || mask == 7
 
     // ---------------------------------------------------------------------------------------
     // Elements
@@ -683,6 +832,7 @@ object GameRules {
             }
         }
         if (game == GAME_ELEMENTS && isElementTile(tile)) return elementValue(tile).toString()
+        if (isLightGame(game) && isLightTile(tile)) return lightLevel(tile).toString()
         if (game == GAME_NEGATIVE_POSITIVE && !GameModifiers.isSpecialTile(tile)) {
             val visible = negativeSignedValue(tile)
             return if (visible > 0) "+$visible" else visible.toString()
@@ -1167,6 +1317,7 @@ object GameRules {
         if (value <= 0 || GameModifiers.isSpecialTile(value)) return false
         if (game == GAME_BLACKJACK) return BlackjackRules.isCard(value) || BlackjackRules.isPower(value)
         if (game == GAME_ELEMENTS) return isElementTile(value)
+        if (isLightGame(game)) return isLightTile(value)
         if (isSignedGame(game)) {
             if (isNegativeZeroTile(value)) return game == GAME_NEGATIVE
             val signed = if (GameModifiers.isSignedValueTile(value)) GameModifiers.signedValue(value)
@@ -1425,6 +1576,22 @@ object GameRules {
         }
         override fun tileTextColor(value: Int): Int =
             if (isElementTile(value) && (value ushr 2) <= 2) ELEMENT_DARK_TEXT[elementOf(value)] else argb(0xffffffff)
+    }
+
+    /** Light and Prism: coloured light, see [lightCanMerge]. */
+    private class LightRules(private val everyColourLevels: Boolean) : RuleSet {
+        override fun name(): String = if (everyColourLevels) "Prism" else "Light"
+        override fun openingTileCount(cells: Int): Int = min(2, cells)
+        override fun canMerge(left: Int, right: Int): Boolean = lightCanMerge(left, right, everyColourLevels)
+        override fun mergeResult(left: Int, right: Int): Int = lightMergeResult(left, right, everyColourLevels)
+        override fun scoreValue(tileValue: Int): Long = lightValue(tileValue).toLong()
+        override fun targetTile(): Int = 2048
+        override fun singleCellMovement(): Boolean = false
+        override fun spawnValue(valueDraw: Double): Int = lightSpawnValue(valueDraw)
+        override fun tileColor(value: Int): Int =
+            if (isLightTile(value)) LIGHT_COLORS[lightMask(value)] else CLASSIC_TILE_COLORS[0]
+        override fun tileTextColor(value: Int): Int =
+            if (isLightTile(value) && lightTextIsDark(lightMask(value))) argb(0xff3c3a32) else argb(0xffffffff)
     }
 
     private class FibonacciAddRules : AdditiveRules() {

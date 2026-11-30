@@ -26,6 +26,8 @@ A 2048 game with several rule sets, for Android and the browser. One Kotlin Mult
   - **Split** breaks a tile into two halves, if there is room beside it.
 
   Party picks its own special tiles, so the special cell and spawn options do not apply.
+- **Light** (being playtested): tiles are coloured light, shown in their own colour with their level in the middle. New tiles are red, green or blue. Two different primaries make yellow, cyan or magenta, and two different of those make white. A primary never merges with a secondary, and only white levels up: two equal whites make the next level. Make white 8 to win. New tiles favour the colours the board is short of.
+- **Prism** (being playtested): Light where every colour levels up. Two equal tiles of any colour make the next level of that colour, and colours mix only at the same level (red 2 and green 2 make yellow 2). Make white 5 to win.
 
 ## Features
 
@@ -43,6 +45,10 @@ A 2048 game with several rule sets, for Android and the browser. One Kotlin Mult
 ## Party balance
 
 Party's numbers (how often each special tile appears, how long a wall lasts, the wildcard and bomb limits) were tuned with a bot that played thousands of seeded games. A strong bot reaches 2048 in about 65% of Party games against 49% in classic 2048, and a weak bot in about 18% against 13%, so Party is a little more forgiving than classic. Early versions showed why the limits are needed: uncapped wildcards made tiles over a million, bombs that clear everything around them made games that never end, and walls that never crumble ended most games in about 100 moves. These are bot results; human playtesting may still change them.
+
+## Light and Prism balance
+
+Light and Prism were tuned with the same bot. With red, green and blue spawning at random, Light games lasted about 180 moves, because the board fills with colours that cannot pair up. Favouring the colours the board lacks (and the primaries that make the rarest secondary) brings Light to about 540 moves; spawning secondaries or whites made it worse. Prism stays at about 150 moves whatever the spawns, because equal colours merge on their own and every level then needs its own partners. The win levels are set so a strong bot wins about a third of Light games (white 8) and half of Prism games (white 5).
 
 ## Layout
 
